@@ -1,0 +1,31 @@
+{
+  "name": "smmc-client",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev --hostname 127.0.0.1",
+    "build": "next build",
+    "start": "next start",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "next": "^16.5.3",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "framer-motion": "14.13.0",
+    "lucide-react": "1.72.0",
+    "@radix-ui/react-dialog": "1.1.15",
+    "@excalidraw/excalidraw": "0.18.1",
+    "@animate-ui/react": "2.5.1",
+    "motion": "14.13.0",
+    "class-variance-authority": "0.7.1",
+    "clsx": "2.1.1",
+    "tailwind-merge": "^3.4.0"
+  },
+  "devDependencies": {
+    "typescript": "5.9.3",
+    "@types/node": "^22.0.0",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0"
+  }
+}
