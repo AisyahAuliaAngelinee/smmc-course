@@ -1,0 +1,96 @@
+# SMMC Course
+
+Portal pembelajaran Rumah Sakit Satu Mimpi dengan tampilan murid dan FTO/Diklat. Next.js App Router client, NestJS server, MongoDB, Discord OAuth, Framer Motion, komponen Button bergaya shadcn/ui dengan Animate UI, Radix dialog, dan Excalidraw.
+
+**Status: implementasi awal tersimpan di GitHub; integrasi produksi dan preview localhost belum diverifikasi.** Lihat [Sprint 01](docs/sprints/SPRINT-01.md) untuk hasil pengujian dan hambatan lingkungan. Proyek tidak otomatis melakukan deployment.
+
+## Jalankan lokal
+
+Node.js 22.12+.
+
+```sh
+cd client
+npm install
+npm run dev
+```
+
+Terminal lain:
+
+```sh
+cd server
+npm install
+npm run dev
+```
+
+Buka http://localhost:3000. API berada di http://127.0.0.1:4000. File environment lokal sudah disediakan dengan konfigurasi nonsecret; isi nilai kosong melalui editor lokal. Jangan kirim secret dalam chat atau commit.
+
+Mode demo client menggunakan data simulasi, menyimpan appointment/progress/canvas pada browser, dan tidak mengirim pesan Discord. Atur NEXT_PUBLIC_DEMO_MODE=false untuk integrasi nyata. Jangan aktifkan demo pada deployment produksi.
+
+## Environment
+
+Nilai rahasia tidak didokumentasikan.
+
+| Lokasi            | Key                         | Fungsi                                |
+| ----------------- | --------------------------- | ------------------------------------- |
+| client/.env.local | API_INTERNAL_URL            | URL backend server-side               |
+| client/.env.local | NEXT_PUBLIC_DEMO_MODE       | Aktifkan demo lokal                   |
+| client/.env.local | NEXT_PUBLIC_ANATOMY_URL     | URL atlas hasil build                 |
+| server/.env       | NODE_ENV                    | Environment aplikasi                  |
+| server/.env       | PORT                        | Port backend                          |
+| server/.env       | CLIENT_ORIGIN               | Origin client untuk redirect dan CSRF |
+| server/.env       | MONGODB_URI                 | Connection string MongoDB             |
+| server/.env       | MONGODB_DB                  | Nama database                         |
+| server/.env       | DISCORD_CLIENT_ID           | OAuth application ID                  |
+| server/.env       | DISCORD_CLIENT_SECRET       | OAuth application secret              |
+| server/.env       | DISCORD_REDIRECT_URI        | Callback OAuth pada domain client     |
+| server/.env       | DISCORD_BOT_TOKEN           | Token bot server-side                 |
+| server/.env       | DISCORD_GUILD_ID            | Guild SMMC                            |
+| server/.env       | DISCORD_DIREKSI_ROLE_ID     | ID role DIREKSI                       |
+| server/.env       | DISCORD_STAFF_ROLE_ID       | ID role Staff Management              |
+| server/.env       | DISCORD_FTO_ROLE_ID         | Role pengelola tambahan; opsional     |
+| server/.env       | DISCORD_CHAT_OOC_CHANNEL_ID | ID channel chat-ooc                   |
+
+## Discord
+
+Buat application OAuth dan bot di Discord Developer Portal. Daftarkan redirect URI sesuai server/.env. Undang bot ke server; berikan View Channel dan Send Messages untuk chat-ooc. Pastikan bot boleh mention role Direksi. Salin ID role dan channel menggunakan Developer Mode. Portal memeriksa role berdasarkan ID, bukan nama. Jangan gunakan permission Administrator bila tidak diperlukan.
+
+## Anatomi
+
+Jalankan `node scripts/setup-anatomy.mjs` setelah jaringan tersedia. Skrip mengambil repository yang diminta, menjalankan build upstream, lalu menyalin dist ke client/public/anatomy. Set NEXT_PUBLIC_ANATOMY_URL=/anatomy/index.html dan restart client. Atribusi upstream dipertahankan. Jangan commit folder vendor atau menghapus atribusi model.
+
+## Verifikasi
+
+```sh
+npm run check
+npm test --prefix server
+```
+
+Gunakan akun tanpa role, Staff Management, dan Direksi untuk memeriksa penolakan akses dan perbedaan hak. Uji bentrok slot, penolakan/cancel, logout, OAuth state kedaluwarsa, tampilan mobile, keyboard dialog, dan kanvas.
+
+## Vercel
+
+Buat project frontend dengan root client (preset Next.js) dan backend dengan root server (preset NestJS). Gunakan MongoDB Atlas. Isi environment masing-masing project; API_INTERNAL_URL menunjuk backend Vercel, CLIENT_ORIGIN domain frontend, callback Discord domain frontend /api/auth/callback. Redeploy setelah perubahan env. Jalankan preview lokal sebelum deployment.
+
+## Struktur
+
+client/app, client/components, client/lib, client/public/assets; server/src; docs/sprints; scripts; assets.
+
+## GitHub
+
+Repository: https://github.com/AisyahAuliaAngelinee/smmc-course (private). Topics: nextjs, nestjs, mongodb, discord-oauth, medical-education, learning-management-system, excalidraw, vercel. Jangan commit .env, node_modules, vendor, atau output build.
+
+## Referensi
+
+- https://github.com/wangzh12023/human-atlas-3d
+- https://nextjs.org/docs
+- https://docs.nestjs.com
+- https://animate-ui.com/docs
+- https://ui.shadcn.com
+- https://docs.discord.com/developers/topics/oauth2
+- https://vercel.com/docs/frameworks/backend/nestjs
+
+Identitas font referensi tidak diketahui; digunakan padanan Manrope/DM Sans. Seluruh konten SOP yang ditranskripsikan adalah untuk simulasi GTA RP.
+
+## Status environment pengerjaan
+
+Localhost ditolak oleh sandbox (EPERM), registry npm tidak dapat diakses, dan .git lokal read-only. Empat pengujian kebijakan lulus. Build belum lulus: MongoDB dan Animate UI belum terpasang, dan percobaan cache Excalidraw tidak lengkap. Jalankan instalasi bersih di terminal lokal yang memiliki akses jaringan sebelum preview. File .env lokal tidak diunggah ke GitHub.

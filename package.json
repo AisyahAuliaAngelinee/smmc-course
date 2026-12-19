@@ -1,1 +1,14 @@
-{"name":"smmc-course","private":true,"scripts":{"dev":"npm run dev --prefix client","dev:server":"npm run dev --prefix server","build":"npm run build --prefix client && npm run build --prefix server","check":"npm run typecheck --prefix client && npm run build --prefix server"}}
+{
+  "name": "smmc-course",
+  "private": true,
+  "scripts": {
+    "dev": "npm run dev --prefix client",
+    "dev:server": "npm run dev --prefix server",
+    "build": "npm run build --prefix client && npm run build --prefix server",
+    "check": "npm run typecheck --prefix client && npm run build --prefix server",
+    "format": "prettier --write \"client/**/*.{ts,tsx,css,json}\" \"server/src/**/*.ts\" \"docs/**/*.md\" README.md"
+  },
+  "devDependencies": {
+    "prettier": "3.9.6"
+  }
+}
