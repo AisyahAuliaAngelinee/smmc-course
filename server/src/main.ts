@@ -93,13 +93,19 @@ async function discord(path: string, init: RequestInit = {}) {
   }
   return r.json();
 }
+type Session = {
+  key: string;
+  userId: string;
+  name: string;
+  expiresAt: Date;
+};
 async function identity(req: Request) {
   const key = cookie(req, "smmc_session");
   if (!key) throw new UnauthorizedException();
   const session = await (
     await db()
   )
-    .collection("sessions")
+    .collection<Session>("sessions")
     .findOne({ key: hash(key), expiresAt: { $gt: new Date() } });
   if (!session) throw new UnauthorizedException();
   return session;
@@ -165,6 +171,17 @@ const appointment = z
     time: z.string(),
   })
   .strict();
+function loginFailed(res: Response, e: unknown) {
+  const message =
+    e instanceof HttpException
+      ? e.message
+      : "Login Discord gagal. Coba lagi beberapa saat lagi.";
+  if (!(e instanceof HttpException)) console.error(e);
+  setCookie(res, "smmc_oauth", "", 0);
+  res.redirect(
+    origin + "/?" + new URLSearchParams({ login_error: message }).toString(),
+  );
+}
 function validate<T>(schema: z.ZodType<T>, body: unknown) {
   const result = schema.safeParse(body);
   if (!result.success) throw new BadRequestException("Data tidak valid");
@@ -180,6 +197,13 @@ class ApiController {
     };
   }
   @Get("auth/discord") async login(@Res() res: Response) {
+    try {
+      await this.startLogin(res);
+    } catch (e) {
+      loginFailed(res, e);
+    }
+  }
+  private async startLogin(res: Response) {
     required(
       "DISCORD_CLIENT_ID",
       "DISCORD_CLIENT_SECRET",
@@ -212,6 +236,15 @@ class ApiController {
     @Req() req: Request,
     @Res() res: Response,
   ) {
+    try {
+      await this.finishLogin(req, res);
+    } catch (e) {
+      loginFailed(res, e);
+    }
+  }
+  private async finishLogin(req: Request, res: Response) {
+    if (req.query.error)
+      throw new UnauthorizedException("Login Discord dibatalkan");
     const state = String(req.query.state || ""),
       code = String(req.query.code || "");
     if (!state || !code || state !== cookie(req, "smmc_oauth"))
@@ -244,7 +277,7 @@ class ApiController {
     if (old) await d.collection("sessions").deleteOne({ key: hash(old) });
     const key = token();
     await d
-      .collection("sessions")
+      .collection<Session>("sessions")
       .insertOne({
         key: hash(key),
         userId: u.id,
@@ -364,7 +397,12 @@ class ApiController {
       .then((items) =>
         items.map((e) => {
           const { attendees, ...event } = e;
-          return { ...event, registered: (attendees || []).includes(s.userId) };
+          const list: string[] = attendees || [];
+          return {
+            ...event,
+            registeredCount: list.length,
+            registered: list.includes(s.userId),
+          };
         }),
       );
   }

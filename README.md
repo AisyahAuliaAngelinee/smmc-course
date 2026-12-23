@@ -93,4 +93,4 @@ Identitas font referensi tidak diketahui; digunakan padanan Manrope/DM Sans. Sel
 
 ## Status environment pengerjaan
 
-Localhost ditolak oleh sandbox (EPERM), registry npm tidak dapat diakses, dan .git lokal read-only. Empat pengujian kebijakan lulus. Build belum lulus: MongoDB dan Animate UI belum terpasang, dan percobaan cache Excalidraw tidak lengkap. Jalankan instalasi bersih di terminal lokal yang memiliki akses jaringan sebelum preview. File .env lokal tidak diunggah ke GitHub.
+Dependency client dan server sudah terpasang dan lockfile tersedia. Typecheck client, typecheck server, dan empat pengujian kebijakan lulus. Preview localhost di browser, login Discord nyata, koneksi MongoDB, dan aset Human Atlas 3D belum diverifikasi. Buka portal melalui http://localhost:3000, bukan 127.0.0.1, agar sesuai dengan CLIENT_ORIGIN dan redirect URI Discord. File .env lokal tidak diunggah ke GitHub.
