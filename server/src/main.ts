@@ -21,7 +21,7 @@ import { MongoClient, Db } from "mongodb";
 import { randomBytes, createHash, randomUUID } from "node:crypto";
 import type { Request, Response } from "express";
 import { z } from "zod";
-import { resolveRole, allowedTransition, futureDate } from "./policy";
+import { resolveRole, allowedTransition, futureDate } from "./policy.js";
 const env = process.env,
   production = env.NODE_ENV === "production",
   origin = env.CLIENT_ORIGIN || "http://localhost:3000";
