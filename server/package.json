@@ -22,5 +22,6 @@
     "tsx": "^4.20.0",
     "@types/node": "^22.0.0",
     "@types/express": "^5.0.0"
-  }
+  },
+  "packageManager": "pnpm@12.11.2"
 }

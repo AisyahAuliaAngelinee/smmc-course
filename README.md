@@ -6,20 +6,20 @@ Portal pembelajaran Rumah Sakit Satu Mimpi dengan tampilan murid dan FTO/Diklat.
 
 ## Jalankan lokal
 
-Node.js 22.12+.
+Node.js 22.12+ dan pnpm 12 (`corepack enable` atau `npm install -g pnpm`). Proyek ini memakai pnpm; jangan jalankan `npm install` agar tidak muncul `package-lock.json`.
 
 ```sh
 cd client
-npm install
-npm run dev
+pnpm install
+pnpm dev
 ```
 
 Terminal lain:
 
 ```sh
 cd server
-npm install
-npm run dev
+pnpm install
+pnpm dev
 ```
 
 Buka http://localhost:3000. API berada di http://127.0.0.1:4000. File environment lokal sudah disediakan dengan konfigurasi nonsecret; isi nilai kosong melalui editor lokal. Jangan kirim secret dalam chat atau commit.
@@ -61,15 +61,15 @@ Jalankan `node scripts/setup-anatomy.mjs` setelah jaringan tersedia. Skrip menga
 ## Verifikasi
 
 ```sh
-npm run check
-npm test --prefix server
+pnpm check
+pnpm test
 ```
 
 Gunakan akun tanpa role, Staff Management, dan Direksi untuk memeriksa penolakan akses dan perbedaan hak. Uji bentrok slot, penolakan/cancel, logout, OAuth state kedaluwarsa, tampilan mobile, keyboard dialog, dan kanvas.
 
 ## Vercel
 
-Buat project frontend dengan root client (preset Next.js) dan backend dengan root server (preset NestJS). Gunakan MongoDB Atlas. Isi environment masing-masing project; API_INTERNAL_URL menunjuk backend Vercel, CLIENT_ORIGIN domain frontend, callback Discord domain frontend /api/auth/callback. Redeploy setelah perubahan env. Jalankan preview lokal sebelum deployment.
+Buat project frontend dengan root client (preset Next.js) dan backend dengan root server (preset NestJS). Vercel mendeteksi pnpm dari pnpm-lock.yaml dan kolom packageManager. Gunakan MongoDB Atlas. Isi environment masing-masing project; API_INTERNAL_URL menunjuk backend Vercel, CLIENT_ORIGIN domain frontend, callback Discord domain frontend /api/auth/callback. Redeploy setelah perubahan env. Jalankan preview lokal sebelum deployment.
 
 ## Struktur
 
@@ -93,4 +93,4 @@ Identitas font referensi tidak diketahui; digunakan padanan Manrope/DM Sans. Sel
 
 ## Status environment pengerjaan
 
-Dependency client dan server sudah terpasang dan lockfile tersedia. Typecheck client, typecheck server, dan empat pengujian kebijakan lulus. Preview localhost di browser, login Discord nyata, koneksi MongoDB, dan aset Human Atlas 3D belum diverifikasi. Buka portal melalui http://localhost:3000, bukan 127.0.0.1, agar sesuai dengan CLIENT_ORIGIN dan redirect URI Discord. File .env lokal tidak diunggah ke GitHub.
+Dependency client dan server terpasang dengan pnpm (pnpm-lock.yaml per folder). Typecheck client, typecheck server, dan empat pengujian kebijakan lulus. Preview localhost di browser, login Discord nyata, koneksi MongoDB, dan aset Human Atlas 3D belum diverifikasi. Buka portal melalui http://localhost:3000, bukan 127.0.0.1, agar sesuai dengan CLIENT_ORIGIN dan redirect URI Discord. File .env lokal tidak diunggah ke GitHub.
