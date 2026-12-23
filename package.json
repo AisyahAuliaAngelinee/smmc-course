@@ -2,13 +2,15 @@
   "name": "smmc-course",
   "private": true,
   "scripts": {
-    "dev": "npm run dev --prefix client",
-    "dev:server": "npm run dev --prefix server",
-    "build": "npm run build --prefix client && npm run build --prefix server",
-    "check": "npm run typecheck --prefix client && npm run build --prefix server",
+    "dev": "pnpm --dir client dev",
+    "dev:server": "pnpm --dir server dev",
+    "build": "pnpm --dir client build && pnpm --dir server build",
+    "check": "pnpm --dir client typecheck && pnpm --dir server build",
+    "test": "pnpm --dir server test",
     "format": "prettier --write \"client/**/*.{ts,tsx,css,json}\" \"server/src/**/*.ts\" \"docs/**/*.md\" README.md"
   },
   "devDependencies": {
     "prettier": "3.9.6"
-  }
+  },
+  "packageManager": "pnpm@12.11.2"
 }

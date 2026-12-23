@@ -16,8 +16,10 @@ type Event = {
   date: string;
   time: string;
   capacity: number;
+  registeredCount?: number;
   registered?: boolean;
 };
+const isFull = (e: Event) => (e.registeredCount ?? 0) >= e.capacity;
 export default function Calendar({
   appointments,
   staff,
@@ -71,7 +73,7 @@ export default function Calendar({
         });
         if (!r.ok)
           throw Error((await r.json()).message || "Agenda gagal dibuat");
-        event = await r.json();
+        event = { ...(await r.json()), registeredCount: 0 };
       }
       save([...events, event]);
       setOpen(false);
@@ -86,18 +88,21 @@ export default function Calendar({
     if (!selected) return;
     setBusy(true);
     try {
+      if (selected.registered) throw Error("Kamu sudah terdaftar.");
+      if (isFull(selected)) throw Error("Kapasitas agenda sudah penuh.");
       if (!demo) {
         const r = await fetch(`/api/events/${selected.id}/join`, {
           method: "POST",
         });
         if (!r.ok) throw Error((await r.json()).message || "Pendaftaran gagal");
       }
-      save(
-        events.map((e) =>
-          e.id === selected.id ? { ...e, registered: true } : e,
-        ),
-      );
-      setSelected({ ...selected, registered: true });
+      const joined = {
+        ...selected,
+        registered: true,
+        registeredCount: (selected.registeredCount ?? 0) + 1,
+      };
+      save(events.map((e) => (e.id === selected.id ? joined : e)));
+      setSelected(joined);
       setMessage(
         demo
           ? "Pendaftaran demo tersimpan di browser."
@@ -273,16 +278,19 @@ export default function Calendar({
                 {selected.type} · {selected.date} · {selected.time} WIB
               </p>
               <div className="info-box">
-                <Users size={16} /> Kapasitas {selected.capacity} peserta
+                <Users size={16} /> {selected.registeredCount ?? 0} /{" "}
+                {selected.capacity} peserta terdaftar
               </div>
               <button
                 className="button"
-                disabled={busy || selected.registered}
+                disabled={busy || selected.registered || isFull(selected)}
                 onClick={join}
               >
                 {selected.registered
                   ? "Sudah terdaftar"
-                  : "Ikuti pembelajaran / kegiatan"}
+                  : isFull(selected)
+                    ? "Kapasitas penuh"
+                    : "Ikuti pembelajaran / kegiatan"}
               </button>
             </>
           )

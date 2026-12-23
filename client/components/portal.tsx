@@ -8,7 +8,6 @@ import {
   ArrowUpRight,
   BookOpen,
   CalendarDays,
-  ChevronLeft,
   ChevronRight,
   Clock,
   GraduationCap,
@@ -20,8 +19,6 @@ import {
   ShieldCheck,
   Sparkles,
   Stethoscope,
-  Users,
-  Video,
   ClipboardCheck,
   IdCard,
   Shirt,
@@ -75,15 +72,26 @@ export default function Portal() {
       demo ? demoAppointments : [],
     ),
     [done, setDone] = useState<string[]>([]),
-    [month, setMonth] = useState(
-      new Date(new Date().getFullYear(), new Date().getMonth(), 1),
-    ),
     [user, setUser] = useState<any>(null),
     [busy, setBusy] = useState(false);
   useEffect(() => {
+    try {
+      setDone(JSON.parse(localStorage.getItem("smmc-progress") || "[]"));
+    } catch {}
+    const params = new URLSearchParams(location.search);
+    const loginError = params.get("login_error");
+    if (loginError) {
+      setToast(loginError);
+      params.delete("login_error");
+      const query = params.toString();
+      history.replaceState(
+        null,
+        "",
+        location.pathname + (query ? "?" + query : "") + location.hash,
+      );
+    }
     if (demo) {
       try {
-        setDone(JSON.parse(localStorage.getItem("smmc-progress") || "[]"));
         const a = localStorage.getItem("smmc-appointments");
         if (a) setAppointments(JSON.parse(a));
       } catch {}
