@@ -11,3 +11,4 @@ vendor/
 
 *.tsbuildinfo
 package-lock.json
+client/public/anatomy/
