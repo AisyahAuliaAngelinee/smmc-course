@@ -1,5 +1,6 @@
 import { Schema, model } from "mongoose";
 import { z } from "zod";
+import { icons } from "../common/icons.js";
 // Course bawaan ada di kode client; database hanya menyimpan perubahannya.
 const builtinIds = [
   "trainee",
@@ -15,19 +16,6 @@ const builtinIds = [
 export const isBuiltinCourse = (id: string) => builtinIds.includes(id);
 const groups = ["levels", "topics"] as const;
 const colors = ["mint", "blue", "peach", "lavender"] as const;
-// Sama dengan daftar ikon di client/lib/icons.ts.
-const icons = [
-  "stethoscope",
-  "heart",
-  "clipboard",
-  "brain",
-  "card",
-  "shirt",
-  "news",
-  "book",
-  "price",
-  "organization",
-] as const;
 export const courseInput = z
   .object({
     title: z.string().trim().min(2).max(60),

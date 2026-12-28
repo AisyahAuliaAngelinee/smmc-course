@@ -1,3 +1,4 @@
+import { features } from "./features";
 export type Text = { id: string; en: string };
 type Topic = Text & { guide?: string };
 const L = (id: string, en: string): Text => ({ id, en });
@@ -5,7 +6,7 @@ const L = (id: string, en: string): Text => ({ id, en });
 export const pageIds = [
   "announcement",
   "course",
-  "appointment",
+  ...(features.appointment ? ["appointment"] : []),
   "anatomy-3d",
   "calendar",
 ];
@@ -586,8 +587,8 @@ export const serverMessages: Record<string, string> = {
   "Permintaan gagal diproses.": "The request could not be processed.",
   "Pilih jam bulat pada tanggal mendatang, maksimal satu tahun.":
     "Choose a full hour on a future date, up to one year ahead.",
-  "Pilih jam bulat pada tanggal mendatang.":
-    "Choose a full hour on a future date.",
+  "Pilih jadwal mendatang, maksimal satu tahun.":
+    "Choose a future time, at most one year ahead.",
   "Kamu tidak dapat mengubah appointment ini.":
     "You cannot change this appointment.",
   "Jenis file tidak didukung.": "This file type is not supported.",

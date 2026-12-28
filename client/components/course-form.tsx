@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
 import { ArrowRight } from "lucide-react";
+import IconPicker from "./icon-picker";
 import { Select } from "./ui/select";
 import type { Course } from "@/lib/courses";
 import { icons, type IconName } from "@/lib/icons";
@@ -12,18 +13,6 @@ const COLORS = [
   ["peach", { id: "Oranye", en: "Orange" }],
   ["lavender", { id: "Ungu", en: "Purple" }],
 ] as const;
-const ICONS: [IconName, { id: string; en: string }][] = [
-  ["book", { id: "Buku", en: "Book" }],
-  ["stethoscope", { id: "Stetoskop", en: "Stethoscope" }],
-  ["heart", { id: "Detak jantung", en: "Heartbeat" }],
-  ["clipboard", { id: "Papan klip", en: "Clipboard" }],
-  ["brain", { id: "Otak", en: "Brain" }],
-  ["card", { id: "Kartu identitas", en: "ID card" }],
-  ["shirt", { id: "Seragam", en: "Uniform" }],
-  ["news", { id: "Berita", en: "News" }],
-  ["price", { id: "Tagihan", en: "Receipt" }],
-  ["organization", { id: "Struktur", en: "Structure" }],
-];
 export default function CourseForm({
   draft,
   busy,
@@ -96,27 +85,7 @@ export default function CourseForm({
           />
         </label>
       </div>
-      <fieldset className="picker">
-        <legend>{tr("Pilih ikon", "Choose an icon")}</legend>
-        {ICONS.map(([key, name]) => {
-          const Option = icons[key];
-          return (
-            <label key={key}>
-              <input
-                type="radio"
-                name="icon"
-                value={key}
-                checked={icon === key}
-                onChange={() => setIcon(key)}
-              />
-              <span className={"picker-preview " + (icon === key ? color : "")}>
-                <Option size={26} strokeWidth={1.5} />
-              </span>
-              {tx(name)}
-            </label>
-          );
-        })}
-      </fieldset>
+      <IconPicker value={icon} onChange={setIcon} colorClass={color} />
       <fieldset className="picker colors">
         <legend>{tr("Pilih warna", "Choose a colour")}</legend>
         {COLORS.map(([key, name]) => (

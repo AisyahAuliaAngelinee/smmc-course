@@ -1,0 +1,20 @@
+// Pilihan ikon untuk course dan event; sama dengan daftar di client/lib/icons.ts.
+export const icons = [
+  "book",
+  "stethoscope",
+  "heart",
+  "clipboard",
+  "brain",
+  "card",
+  "shirt",
+  "news",
+  "price",
+  "organization",
+  "calendar",
+  "graduation",
+  "megaphone",
+  "users",
+  "siren",
+  "syringe",
+  "ambulance",
+] as const;

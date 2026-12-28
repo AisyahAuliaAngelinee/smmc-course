@@ -1,16 +1,23 @@
 import {
+  Ambulance,
   BookOpen,
   Brain,
+  CalendarDays,
   ClipboardCheck,
+  GraduationCap,
   HeartPulse,
   IdCard,
+  Megaphone,
   Network,
   Newspaper,
   ReceiptText,
   Shirt,
+  Siren,
   Stethoscope,
+  Syringe,
+  Users,
 } from "lucide-react";
-// Kuncinya sama dengan daftar ikon di server/src/courses/course.model.ts.
+// Kuncinya sama dengan daftar ikon di server/src/common/icons.ts.
 export const icons = {
   book: BookOpen,
   stethoscope: Stethoscope,
@@ -22,5 +29,31 @@ export const icons = {
   news: Newspaper,
   price: ReceiptText,
   organization: Network,
+  calendar: CalendarDays,
+  graduation: GraduationCap,
+  megaphone: Megaphone,
+  users: Users,
+  siren: Siren,
+  syringe: Syringe,
+  ambulance: Ambulance,
 };
 export type IconName = keyof typeof icons;
+export const iconNames: Record<IconName, { id: string; en: string }> = {
+  book: { id: "Buku", en: "Book" },
+  stethoscope: { id: "Stetoskop", en: "Stethoscope" },
+  heart: { id: "Detak jantung", en: "Heartbeat" },
+  clipboard: { id: "Papan klip", en: "Clipboard" },
+  brain: { id: "Otak", en: "Brain" },
+  card: { id: "Kartu identitas", en: "ID card" },
+  shirt: { id: "Seragam", en: "Uniform" },
+  news: { id: "Berita", en: "News" },
+  price: { id: "Tagihan", en: "Receipt" },
+  organization: { id: "Struktur", en: "Structure" },
+  calendar: { id: "Kalender", en: "Calendar" },
+  graduation: { id: "Wisuda", en: "Graduation" },
+  megaphone: { id: "Pengumuman", en: "Announcement" },
+  users: { id: "Tim", en: "Team" },
+  siren: { id: "Sirene", en: "Siren" },
+  syringe: { id: "Suntikan", en: "Syringe" },
+  ambulance: { id: "Ambulans", en: "Ambulance" },
+};

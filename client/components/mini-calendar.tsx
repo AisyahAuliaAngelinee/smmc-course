@@ -2,11 +2,10 @@
 import { useEffect, useState } from "react";
 import { ArrowUpRight, ChevronLeft, ChevronRight, Plus } from "lucide-react";
 import type { Appointment } from "@/lib/content";
+import { iso } from "@/lib/dates";
+import { loadEvents, type Event } from "@/lib/events";
 import { usePreferences } from "@/lib/preferences";
-import { loadEvents, type Event } from "./calendar";
 const pad = (n: number) => String(n).padStart(2, "0");
-const iso = (d: Date) =>
-  `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 const initials = (name: string) =>
   name
     .split(/\s+/)
@@ -18,12 +17,15 @@ export default function MiniCalendar({
   appointments,
   demo,
   onOpen,
+  onLoad,
   onCreate,
 }: {
   appointments: Appointment[];
   demo: boolean;
   onOpen: () => void;
-  onCreate: () => void;
+  onLoad: (events: Event[]) => void;
+  // Kosong selama fitur appointment disembunyikan.
+  onCreate?: () => void;
 }) {
   const { tr, tv, locale } = usePreferences();
   const [events, setEvents] = useState<Event[]>([]);
@@ -38,9 +40,12 @@ export default function MiniCalendar({
     setNow(wib);
     setMonth(new Date(wib.getFullYear(), wib.getMonth(), 1));
     loadEvents(demo)
-      .then(setEvents)
+      .then((list) => {
+        setEvents(list);
+        onLoad(list);
+      })
       .catch(() => {});
-  }, [demo]);
+  }, [demo, onLoad]);
   if (!now || !month)
     return <section className="mini-calendar" aria-busy="true" />;
   const today = iso(now),
@@ -64,9 +69,7 @@ export default function MiniCalendar({
       at: `${e.date} ${e.time}`,
       done: `${e.date} ${e.time}` < current,
       approved: true,
-      status: e.registered
-        ? tr("Terdaftar", "Registered")
-        : tr("Terbuka", "Open"),
+      status: tr("Mendatang", "Upcoming"),
     })),
   ].sort((a, b) => a.at.localeCompare(b.at));
   const marked = new Set(items.map((i) => i.at.slice(0, 10)));
@@ -173,16 +176,13 @@ export default function MiniCalendar({
         </div>
       ))}
       {!list.length && (
-        <p>
-          {tr(
-            "Belum ada agenda. Buat appointment pertamamu.",
-            "Nothing scheduled yet. Create your first appointment.",
-          )}
-        </p>
+        <p>{tr("Belum ada agenda.", "Nothing scheduled yet.")}</p>
       )}
-      <button className="text-button" onClick={onCreate}>
-        {tr("Buat appointment", "Create appointment")} <Plus size={15} />
-      </button>
+      {onCreate && (
+        <button className="text-button" onClick={onCreate}>
+          {tr("Buat appointment", "Create appointment")} <Plus size={15} />
+        </button>
+      )}
     </section>
   );
 }

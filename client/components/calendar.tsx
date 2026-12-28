@@ -1,34 +1,98 @@
 "use client";
-import { useEffect, useState } from "react";
+import { ChevronLeft, ChevronRight, Plus } from "lucide-react";
+import { AnimatePresence, motion } from "framer-motion";
 import {
-  CalendarDays,
-  ChevronLeft,
-  ChevronRight,
-  Plus,
-  Users,
-} from "lucide-react";
-import { Dialog } from "./ui/dialog";
+  createContext,
+  useContext,
+  useEffect,
+  useState,
+  type CSSProperties,
+} from "react";
+import type { DayProps } from "react-day-picker";
+import { toast } from "sonner";
+import EventDialog from "./event-dialog";
+import EventForm, { type EventData } from "./event-form";
 import { Button } from "./ui/button";
-import ManageActions from "./manage-actions";
+import { Calendar as MonthCalendar } from "./ui/calendar";
+import { Dialog } from "./ui/dialog";
 import { api } from "@/lib/api";
 import type { Appointment } from "@/lib/content";
+import { fromIso, iso, today } from "@/lib/dates";
+import {
+  EVENT_COLOR,
+  EVENT_ICON,
+  byTime,
+  eventStart,
+  loadEvents,
+  type Event,
+} from "@/lib/events";
+import { icons } from "@/lib/icons";
 import { usePreferences } from "@/lib/preferences";
-export type Event = {
-  id: string;
-  title: string;
-  desc?: string;
-  date: string;
-  time: string;
-  registeredCount?: number;
-  registered?: boolean;
-};
-// Agenda dari server, atau dari browser pada mode demo.
-export async function loadEvents(demo: boolean): Promise<Event[]> {
-  if (demo) return JSON.parse(localStorage.getItem("smmc-events") || "[]");
-  const r = await fetch("/api/events");
-  if (!r.ok) throw Error("Gagal memuat");
-  return r.json();
+// Kotak tanggal harus berupa komponen tetap, jadi datanya dikirim lewat context.
+const Agenda = createContext<{
+  events: Event[];
+  appointments: Appointment[];
+  staff: boolean;
+  open: (event: Event) => void;
+  create: (date: string) => void;
+} | null>(null);
+function DayCell({ day, modifiers, children, ...props }: DayProps) {
+  const { tr, tv } = usePreferences();
+  const agenda = useContext(Agenda)!;
+  const date = iso(day.date);
+  if (modifiers.outside) return <td {...props} />;
+  return (
+    <td {...props}>
+      <div className="day-head">
+        <span className="day-number">{children}</span>
+        {agenda.staff && date >= today() && (
+          <button
+            className="day-add"
+            aria-label={`${tr("Buat event tanggal", "Create event on")} ${date}`}
+            title={tr("Buat event", "Create event")}
+            onClick={() => agenda.create(date)}
+          >
+            <Plus size={13} />
+          </button>
+        )}
+      </div>
+      {agenda.events
+        .filter((e) => e.date === date)
+        .map((e) => {
+          const Icon = icons[e.icon || EVENT_ICON] || icons[EVENT_ICON];
+          return (
+            <motion.button
+              key={e.id}
+              className="event-chip"
+              style={{ "--event": e.color || EVENT_COLOR } as CSSProperties}
+              aria-label={`${e.time} ${e.title}`}
+              whileHover={{ scale: 1.03 }}
+              whileTap={{ scale: 0.97 }}
+              onClick={() => agenda.open(e)}
+            >
+              <Icon size={13} />
+              <span>
+                <b>{e.time}</b> {e.title}
+              </span>
+            </motion.button>
+          );
+        })}
+      {agenda.appointments
+        .filter(
+          (a) =>
+            a.date === date && !["Ditolak", "Dibatalkan"].includes(a.status),
+        )
+        .map((a) => (
+          <div className="calendar-appointment" key={a.id}>
+            {a.time} · {a.title}
+            <small>{tv(a.status)}</small>
+          </div>
+        ))}
+    </td>
+  );
 }
+const monthStart = (d: Date, step = 0) =>
+  new Date(d.getFullYear(), d.getMonth() + step, 1);
 export default function Calendar({
   appointments,
   staff,
@@ -38,65 +102,55 @@ export default function Calendar({
   staff: boolean;
   demo: boolean;
 }) {
-  const { tr, tv, te, locale } = usePreferences();
-  const [month, setMonth] = useState(
-      new Date(new Date().getFullYear(), new Date().getMonth(), 1),
-    ),
+  const { tr, te, locale } = usePreferences();
+  const [month, setMonth] = useState(() => monthStart(fromIso(today()))),
+    // Arah geser animasi saat bulan berganti.
+    [direction, setDirection] = useState(1),
     [events, setEvents] = useState<Event[]>([]),
-    // "new" untuk agenda baru, atau agenda yang sedang diubah.
+    // "new" untuk event baru, atau event yang sedang diubah.
     [form, setForm] = useState<Event | "new" | null>(null),
-    // Tanggal awal formulir saat event dibuat dari kotak tanggal.
     [day, setDay] = useState(""),
     [selected, setSelected] = useState<Event | null>(null),
-    [message, setMessage] = useState(""),
     [loadFailed, setLoadFailed] = useState(false),
     [busy, setBusy] = useState(false);
   useEffect(() => {
     loadEvents(demo)
-      .then(setEvents)
+      .then((list) => setEvents(list.sort(byTime)))
       .catch(() => setLoadFailed(true));
   }, [demo]);
   const draft = form === "new" ? null : form;
-  // Tanggal hari ini dalam WIB; tanggal yang sudah lewat tidak dapat dipilih.
-  const today = new Date().toLocaleDateString("en-CA", {
-    timeZone: "Asia/Jakarta",
-  });
+  function show(next: Date) {
+    setDirection(next < month ? -1 : 1);
+    setMonth(monthStart(next));
+  }
   function create(date = "") {
-    setMessage("");
     setDay(date);
     setForm("new");
   }
   function save(list: Event[]) {
-    setEvents(list);
+    setEvents(list.sort(byTime));
     if (demo) localStorage.setItem("smmc-events", JSON.stringify(list));
   }
-  async function submit(e: React.FormEvent<HTMLFormElement>) {
-    e.preventDefault();
+  async function submit(data: EventData) {
     setBusy(true);
-    setMessage("");
-    const data = Object.fromEntries(new FormData(e.currentTarget));
     try {
       const moved = data.date !== draft?.date || data.time !== draft?.time;
-      if (
-        moved &&
-        new Date(`${data.date}T${data.time}:00+07:00`).getTime() <= Date.now()
-      )
+      if (moved && eventStart(data) <= Date.now())
         throw Error(tr("Pilih jadwal mendatang.", "Choose a future time."));
       if (draft) {
         if (!demo) await api("PUT", "/events/" + draft.id, data);
         save(events.map((x) => (x.id === draft.id ? { ...x, ...data } : x)));
-        setMessage(tr("Event diperbarui.", "Event updated."));
+        toast.success(tr("Event diperbarui.", "Event updated."));
       } else {
-        const event = demo
+        const event: Event = demo
           ? { ...data, id: crypto.randomUUID() }
-          : { ...(await api("POST", "/events", data)), registeredCount: 0 };
-        save([...events, event as Event]);
-        setMessage(tr("Event berhasil diterbitkan.", "Event published."));
+          : await api("POST", "/events", data);
+        save([...events, event]);
+        toast.success(tr("Event berhasil diterbitkan.", "Event published."));
       }
       setForm(null);
-      setSelected(null);
     } catch (e) {
-      setMessage(te((e as Error).message));
+      toast.error(te((e as Error).message));
     } finally {
       setBusy(false);
     }
@@ -106,43 +160,9 @@ export default function Calendar({
       if (!demo) await api("DELETE", "/events/" + id);
       save(events.filter((e) => e.id !== id));
       setSelected(null);
-      setMessage(tr("Event dihapus.", "Event deleted."));
+      toast.success(tr("Event dihapus.", "Event deleted."));
     } catch (e) {
-      setMessage(te((e as Error).message));
-    }
-  }
-  async function join() {
-    if (!selected) return;
-    setBusy(true);
-    try {
-      if (selected.registered)
-        throw Error(tr("Kamu sudah terdaftar.", "You are already registered."));
-      if (!demo) {
-        const r = await fetch(`/api/events/${selected.id}/join`, {
-          method: "POST",
-        });
-        if (!r.ok)
-          throw Error(te((await r.json()).message || "Pendaftaran gagal"));
-      }
-      const joined = {
-        ...selected,
-        registered: true,
-        registeredCount: (selected.registeredCount ?? 0) + 1,
-      };
-      save(events.map((e) => (e.id === selected.id ? joined : e)));
-      setSelected(joined);
-      setMessage(
-        demo
-          ? tr(
-              "Pendaftaran demo tersimpan di browser.",
-              "Demo registration saved in this browser.",
-            )
-          : tr("Pendaftaran berhasil.", "You are registered."),
-      );
-    } catch (e) {
-      setMessage((e as Error).message);
-    } finally {
-      setBusy(false);
+      toast.error(te((e as Error).message));
     }
   }
   return (
@@ -153,7 +173,7 @@ export default function Calendar({
         </Button>
       )}
       <div className="calendar-head">
-        <h2>
+        <h2 aria-live="polite">
           {month.toLocaleDateString(locale, {
             month: "long",
             year: "numeric",
@@ -162,26 +182,16 @@ export default function Calendar({
         <div className="inline-actions">
           <button
             aria-label={tr("Bulan sebelumnya", "Previous month")}
-            onClick={() =>
-              setMonth(new Date(month.getFullYear(), month.getMonth() - 1, 1))
-            }
+            onClick={() => show(monthStart(month, -1))}
           >
             <ChevronLeft />
           </button>
-          <button
-            onClick={() =>
-              setMonth(
-                new Date(new Date().getFullYear(), new Date().getMonth(), 1),
-              )
-            }
-          >
+          <button onClick={() => show(fromIso(today()))}>
             {tr("Hari ini", "Today")}
           </button>
           <button
             aria-label={tr("Bulan berikutnya", "Next month")}
-            onClick={() =>
-              setMonth(new Date(month.getFullYear(), month.getMonth() + 1, 1))
-            }
+            onClick={() => show(monthStart(month, 1))}
           >
             <ChevronRight />
           </button>
@@ -192,189 +202,61 @@ export default function Calendar({
           {tr("Agenda belum dapat dimuat.", "Events could not be loaded.")}
         </p>
       )}
-      {message && (
-        <p role="status" className="info-box">
-          {message}
-        </p>
-      )}
-      <div className="calendar">
-        {tr("Sen Sel Rab Kam Jum Sab Min", "Mon Tue Wed Thu Fri Sat Sun")
-          .split(" ")
-          .map((d) => (
-            <div className="weekday" key={d}>
-              {d}
-            </div>
-          ))}
-        {Array.from({ length: (month.getDay() + 6) % 7 }, (_, i) => (
-          <div className="day muted" key={"e" + i} />
-        ))}
-        {Array.from(
-          {
-            length: new Date(
-              month.getFullYear(),
-              month.getMonth() + 1,
-              0,
-            ).getDate(),
-          },
-          (_, i) => {
-            const date = `${month.getFullYear()}-${String(month.getMonth() + 1).padStart(2, "0")}-${String(i + 1).padStart(2, "0")}`;
-            return (
-              <div className="day" key={i}>
-                <span>{i + 1}</span>
-                {staff && date >= today && (
-                  <button
-                    className="day-add"
-                    aria-label={`${tr("Buat event tanggal", "Create event on")} ${date}`}
-                    title={tr("Buat event", "Create event")}
-                    onClick={() => create(date)}
-                  >
-                    <Plus size={13} />
-                  </button>
-                )}
-                {events
-                  .filter((e) => e.date === date)
-                  .map((e) => (
-                    <button
-                      key={e.id}
-                      onClick={() => {
-                        setSelected(e);
-                        setMessage("");
-                      }}
-                    >
-                      {e.time} · {e.title}
-                    </button>
-                  ))}
-                {appointments
-                  .filter(
-                    (a) =>
-                      a.date === date &&
-                      !["Ditolak", "Dibatalkan"].includes(a.status),
-                  )
-                  .map((a) => (
-                    <div className="calendar-appointment" key={a.id}>
-                      {a.time} · {a.title}
-                      <small>{tv(a.status)}</small>
-                    </div>
-                  ))}
-              </div>
-            );
-          },
-        )}
-      </div>
+      <Agenda
+        value={{ events, appointments, staff, open: setSelected, create }}
+      >
+        <div className="calendar">
+          <AnimatePresence mode="wait" initial={false} custom={direction}>
+            <motion.div
+              key={iso(month)}
+              custom={direction}
+              variants={{
+                enter: (d: number) => ({ opacity: 0, x: 40 * d }),
+                center: { opacity: 1, x: 0 },
+                exit: (d: number) => ({ opacity: 0, x: -40 * d }),
+              }}
+              initial="enter"
+              animate="center"
+              exit="exit"
+              transition={{ duration: 0.16 }}
+            >
+              <MonthCalendar
+                month={month}
+                today={fromIso(today())}
+                hideNavigation
+                components={{ Day: DayCell }}
+              />
+            </motion.div>
+          </AnimatePresence>
+        </div>
+      </Agenda>
       <p className="footnote">
         {tr(
-          "Jadwal dalam WIB. Agenda pelatihan dan pendaftaran diterbitkan oleh Diklat.",
-          "Times are in WIB. Training and registration events are published by Diklat.",
+          "Jadwal dalam WIB. Event diterbitkan oleh Diklat.",
+          "Times are in WIB. Events are published by Diklat.",
         )}
       </p>
+      <EventDialog
+        event={selected}
+        events={events}
+        staff={staff}
+        onSelect={setSelected}
+        onEdit={(event) => {
+          setSelected(null);
+          setForm(event);
+        }}
+        onDelete={remove}
+      />
       <Dialog
         title={
-          form
-            ? draft
-              ? tr("Ubah event", "Edit event")
-              : tr("Terbitkan event", "Publish event")
-            : selected?.title || "Agenda"
+          draft
+            ? tr("Ubah event", "Edit event")
+            : tr("Buat event", "Create event")
         }
-        open={!!form || !!selected}
-        onOpenChange={(v) => {
-          if (!v) {
-            setForm(null);
-            setSelected(null);
-          }
-        }}
+        open={!!form}
+        onOpenChange={(v) => !v && setForm(null)}
       >
-        {form ? (
-          <form onSubmit={submit}>
-            <label>
-              {tr("Judul event", "Event title")}
-              <input
-                name="title"
-                defaultValue={draft?.title}
-                required
-                minLength={3}
-                maxLength={120}
-              />
-            </label>
-            <label>
-              {tr("Deskripsi (opsional)", "Description (optional)")}
-              <textarea
-                name="desc"
-                defaultValue={draft?.desc}
-                maxLength={2000}
-                rows={4}
-              />
-            </label>
-            <div className="form-grid">
-              <label>
-                {tr("Tanggal", "Date")}
-                <input
-                  name="date"
-                  type="date"
-                  defaultValue={draft?.date ?? day}
-                  required
-                />
-              </label>
-              <label>
-                {tr("Waktu WIB", "Time (WIB)")}
-                <input
-                  name="time"
-                  type="time"
-                  step="3600"
-                  defaultValue={draft?.time}
-                  required
-                />
-              </label>
-            </div>
-            <button className="button" disabled={busy}>
-              {draft
-                ? tr("Simpan perubahan", "Save changes")
-                : tr("Terbitkan event", "Publish event")}{" "}
-              <CalendarDays size={16} />
-            </button>
-          </form>
-        ) : (
-          selected && (
-            <>
-              {staff && (
-                <ManageActions
-                  label={selected.title}
-                  onEdit={() => {
-                    setMessage("");
-                    setForm(selected);
-                  }}
-                  onDelete={() => remove(selected.id)}
-                />
-              )}
-              <p className="modal-intro">
-                {selected.date} · {selected.time} WIB
-              </p>
-              {selected.desc && (
-                <p className="material-content">{selected.desc}</p>
-              )}
-              <div className="info-box">
-                <Users size={16} /> {selected.registeredCount ?? 0}{" "}
-                {tr("peserta terdaftar", "participants registered")}
-              </div>
-              <button
-                className="button"
-                disabled={busy || selected.registered}
-                onClick={join}
-              >
-                {selected.registered
-                  ? tr("Sudah terdaftar", "Already registered")
-                  : tr(
-                      "Ikuti pembelajaran / kegiatan",
-                      "Join this session / event",
-                    )}
-              </button>
-            </>
-          )
-        )}
-        {message && (
-          <p role="status" className="modal-intro">
-            {message}
-          </p>
-        )}
+        <EventForm draft={draft} day={day} busy={busy} onSave={submit} />
       </Dialog>
     </>
   );

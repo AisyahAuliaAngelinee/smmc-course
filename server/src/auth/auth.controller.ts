@@ -55,7 +55,7 @@ export class AuthController {
       );
       setCookie(res, "smmc_oauth", "", 0);
       setCookie(res, "smmc_session", key, SESSION_AGE);
-      res.redirect(clientOrigin());
+      res.redirect(clientOrigin() + "/?login=ok");
     } catch (e) {
       loginFailed(res, e);
     }

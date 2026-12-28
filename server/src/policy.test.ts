@@ -1,7 +1,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { toProfile } from "./auth/discord.service.ts";
-import { resolveTitle, allowedTransition, futureDate } from "./policy.ts";
+import {
+  resolveTitle,
+  allowedTransition,
+  futureDate,
+  futureTime,
+} from "./policy.ts";
 test("portal fails closed without configured IDs", () =>
   assert.equal(resolveTitle(["d"], "", "s"), ""));
 test("title follows the highest Discord role, others cannot enter", () => {
@@ -20,6 +25,14 @@ test("booking uses future whole-hour WIB slots", () => {
   assert.equal(futureDate("2026-12-20", "19:00", now), true);
   assert.equal(futureDate("2026-12-20", "19:30", now), false);
   assert.equal(futureDate("2026-12-18", "19:00", now), false);
+});
+test("events may start at any minute", () => {
+  const now = Date.parse("2026-12-19T12:00:00Z");
+  assert.equal(futureTime("2026-12-19", "19:01", now), true);
+  assert.equal(futureTime("2026-12-19", "18:59", now), false);
+  assert.equal(futureTime("2026-12-20", "19:60", now), false);
+  assert.equal(futureTime("2026-12-20", "24:00", now), false);
+  assert.equal(futureTime("2026-02-30", "19:00", now), false);
 });
 test("profile prefers the per-server name and avatar", () => {
   const user = { id: "4194304", username: "budi", global_name: "Budi" };

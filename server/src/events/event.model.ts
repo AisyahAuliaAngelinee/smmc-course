@@ -1,11 +1,17 @@
 import { Schema, model } from "mongoose";
 import { z } from "zod";
+import { icons } from "../common/icons.js";
 // Pengaman agar tamu tidak dapat menambah peserta tanpa batas.
 export const MAX_ATTENDEES = 1000;
 export const eventInput = z
   .object({
     title: z.string().trim().min(3).max(120),
     desc: z.string().trim().max(2000).default(""),
+    icon: z.enum(icons).default("calendar"),
+    color: z
+      .string()
+      .regex(/^#[0-9a-f]{6}$/i)
+      .default("#1f7a63"),
     date: z.string(),
     time: z.string(),
   })
@@ -21,6 +27,8 @@ const schema = new Schema<Event>(
     id: { type: String, required: true },
     title: { type: String, required: true },
     desc: { type: String, default: "" },
+    icon: { type: String, enum: icons },
+    color: String,
     date: { type: String, required: true },
     time: { type: String, required: true },
     attendees: { type: [String], default: [] },

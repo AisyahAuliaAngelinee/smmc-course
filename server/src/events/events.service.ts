@@ -8,7 +8,7 @@ import {
 import { randomUUID } from "node:crypto";
 import type { Actor } from "../auth/auth.service.js";
 import { DatabaseService } from "../database/database.service.js";
-import { futureDate } from "../policy.js";
+import { futureTime } from "../policy.js";
 import {
   EventModel,
   MAX_ATTENDEES,
@@ -55,9 +55,11 @@ export class EventsService {
     // Agenda lampau tetap bisa dikoreksi selama jadwalnya tidak diubah.
     if (
       (old.date !== data.date || old.time !== data.time) &&
-      !futureDate(data.date, data.time)
+      !futureTime(data.date, data.time)
     )
-      throw new BadRequestException("Pilih jam bulat pada tanggal mendatang.");
+      throw new BadRequestException(
+        "Pilih jadwal mendatang, maksimal satu tahun.",
+      );
     await events.updateOne({ id }, { $set: data });
   }
   async remove(id: string) {
@@ -69,7 +71,7 @@ export class EventsService {
     const events = await this.db.use(EventModel);
     const event = await events.findOne({ id }).lean();
     if (!event) throw new BadRequestException("Agenda tidak ditemukan");
-    if (!futureDate(event.date, event.time))
+    if (!futureTime(event.date, event.time))
       throw new ConflictException("Pendaftaran sudah ditutup");
     // Pendaftaran ganda dicegah dalam satu operasi atomik.
     const updated = await events.updateOne(

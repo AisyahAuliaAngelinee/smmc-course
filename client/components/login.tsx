@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Activity, ArrowLeft, ArrowRight } from "lucide-react";
+import { toast } from "sonner";
 import { Button } from "./ui/button";
 import Preferences from "./preferences";
 import { DEMO_ROLE_KEY, demo } from "@/lib/demo";
@@ -19,8 +20,8 @@ export default function Login() {
         <h1>{tr("Login Diklat", "Diklat Login")}</h1>
         <p>
           {tr(
-            "Khusus tim Diklat untuk menambah materi, menerbitkan agenda, dan memutuskan appointment. Murid dapat belajar tanpa login.",
-            "For the Diklat team to add material, publish events and decide on appointments. Students can learn without logging in.",
+            "Khusus tim Diklat untuk menambah materi serta menerbitkan pengumuman dan event. Murid dapat belajar tanpa login.",
+            "For the Diklat team to add material and publish announcements and events. Students can learn without logging in.",
           )}
         </p>
         {demo ? (
@@ -28,6 +29,7 @@ export default function Login() {
             <Button
               onClick={() => {
                 sessionStorage.setItem(DEMO_ROLE_KEY, "staff");
+                toast.success(tr("Berhasil login.", "You are logged in."));
                 router.push("/");
               }}
             >

@@ -6,10 +6,13 @@ export function Select({
   name,
   options,
   defaultValue,
+  label,
 }: {
   name: string;
   options: { value: string; label: string }[];
   defaultValue?: string;
+  // Untuk pembaca layar bila tidak berada di dalam <label>.
+  label?: string;
 }) {
   // Seperti select bawaan browser: pilihan pertama dipakai bila nilai awal tidak ada.
   const initial = options.some((o) => o.value === defaultValue)
@@ -17,7 +20,7 @@ export function Select({
     : options[0]?.value;
   return (
     <S.Root name={name} defaultValue={initial}>
-      <S.SelectTrigger className="select-trigger">
+      <S.SelectTrigger className="select-trigger" aria-label={label}>
         <S.SelectValue />
         <S.SelectIcon asChild>
           <ChevronDown size={16} />

@@ -26,12 +26,14 @@ import {
 	PenTool,
 	MessageCircle,
 } from "lucide-react";
+import { toast } from "sonner";
 import { Dialog } from "./ui/dialog";
 import { Button } from "./ui/button";
 import { Select } from "./ui/select";
 import Avatar from "./avatar";
 import ManageActions from "./manage-actions";
 import Anatomy from "./anatomy";
+import AnnouncementSpotlight from "./announcement-spotlight";
 import Announcements from "./announcements";
 import Calendar from "./calendar";
 import CardTools from "./card-tools";
@@ -54,6 +56,8 @@ import {
 } from "@/lib/modules";
 import { icons } from "@/lib/icons";
 import { usePreferences } from "@/lib/preferences";
+import { eventStart, type Event } from "@/lib/events";
+import { features } from "@/lib/features";
 import { DEMO_ROLE_KEY, demo } from "@/lib/demo";
 import {
 	demoAppointments,
@@ -65,7 +69,7 @@ const Whiteboard = dynamic(() => import("./whiteboard"), {
 	ssr: false,
 	loading: () => <p>…</p>,
 });
-const nav = [
+const pages = [
 	["dashboard", { id: "Ringkasan", en: "Overview" }, LayoutDashboard],
 	["announcement", { id: "Pengumuman", en: "Announcements" }, Megaphone],
 	["course", { id: "Course", en: "Course" }, BookOpen],
@@ -73,6 +77,9 @@ const nav = [
 	["anatomy-3d", { id: "Anatomi 3D", en: "3D Anatomy" }, Activity],
 	["calendar", { id: "Kalender", en: "Calendar" }, CalendarDays],
 ] as const;
+const nav = pages.filter(
+	([key]) => key !== "appointment" || features.appointment,
+);
 // Profil pengelola dari server Discord SMMC.
 type User = {
 	id: string;
@@ -92,9 +99,14 @@ export default function Portal() {
 		[menu, setMenu] = useState(false),
 		[collapsed, setCollapsed] = useState(false),
 		[modal, setModal] = useState<string | null>(null),
-		[toast, setToast] = useState(""),
+		// Hasil login atau logout dari alamat URL, ditampilkan setelah bahasa diketahui.
+		[notice, setNotice] = useState<{
+			type: "success" | "error";
+			id: string;
+			en?: string;
+		} | null>(null),
 		[appointments, setAppointments] = useState<Appointment[]>(
-			demo ? demoAppointments : [],
+			demo && features.appointment ? demoAppointments : [],
 		),
 		// null berarti masih dimuat.
 		[savedCourses, setSavedCourses] = useState<SavedCourse[] | null>(null),
@@ -103,6 +115,7 @@ export default function Portal() {
 		[materialId, setMaterialId] = useState(""),
 		// Kartu yang dicentang untuk dihapus sekaligus.
 		[picked, setPicked] = useState<string[]>([]),
+		[events, setEvents] = useState<Event[]>([]),
 		[appointmentId, setAppointmentId] = useState(""),
 		[user, setUser] = useState<User | null>(null),
 		[busy, setBusy] = useState(false);
@@ -112,11 +125,20 @@ export default function Portal() {
 		} catch {}
 		const params = new URLSearchParams(location.search);
 		const loginError = params.get("login_error");
-		if (loginError) setToast(te(loginError));
+		const loggedIn = params.has("login");
+		if (loginError) setNotice({ type: "error", id: loginError });
+		if (params.has("logout"))
+			setNotice({
+				type: "success",
+				id: "Berhasil logout.",
+				en: "You are logged out.",
+			});
 		if (params.has("contact")) setModal("contact");
-		if (loginError || params.has("contact")) {
-			params.delete("login_error");
-			params.delete("contact");
+		const handled = ["login_error", "login", "logout", "contact"].filter((k) =>
+			params.has(k),
+		);
+		if (handled.length) {
+			handled.forEach((k) => params.delete(k));
 			const query = params.toString();
 			history.replaceState(
 				null,
@@ -128,7 +150,7 @@ export default function Portal() {
 			try {
 				if (sessionStorage.getItem(DEMO_ROLE_KEY) === "staff") setRole("staff");
 				const a = localStorage.getItem("smmc-appointments");
-				if (a) setAppointments(JSON.parse(a));
+				if (a && features.appointment) setAppointments(JSON.parse(a));
 				setSavedCourses(
 					JSON.parse(localStorage.getItem("smmc-courses") || "[]"),
 				);
@@ -141,13 +163,21 @@ export default function Portal() {
 				.then((r) => (r.ok ? r.json() : null))
 				.then((u) => {
 					setUser(u);
-					if (u) setRole(u.role);
+					if (!u) return;
+					setRole(u.role);
+					if (loggedIn)
+						setNotice({
+							type: "success",
+							id: `Berhasil login sebagai ${u.name}.`,
+							en: `Logged in as ${u.name}.`,
+						});
 				})
 				.catch(() => {});
-			fetch("/api/appointments")
-				.then((r) => r.json())
-				.then((a) => Array.isArray(a) && setAppointments(a))
-				.catch(() => {});
+			if (features.appointment)
+				fetch("/api/appointments")
+					.then((r) => r.json())
+					.then((a) => Array.isArray(a) && setAppointments(a))
+					.catch(() => {});
 			fetch("/api/courses")
 				.then((r) => r.json())
 				.then((c) => setSavedCourses(Array.isArray(c) ? c : []))
@@ -169,11 +199,10 @@ export default function Portal() {
 	}, []);
 	useEffect(() => setPicked([]), [page, courseId]);
 	useEffect(() => {
-		if (toast) {
-			const t = setTimeout(() => setToast(""), 4500);
-			return () => clearTimeout(t);
-		}
-	}, [toast]);
+		if (!notice) return;
+		const { type, id, en } = notice;
+		toast[type](en ? tr(id, en) : te(id), { id: "auth" });
+	}, [notice]);
 	// Di ponsel sidebar berupa laci; di layar lebar menyusut menjadi ikon.
 	function toggleSidebar() {
 		if (matchMedia("(max-width: 700px)").matches) {
@@ -239,7 +268,7 @@ export default function Portal() {
 				);
 			if (demo) {
 				persist([...appointments, a]);
-				setToast(
+				toast.success(
 					tr(
 						"Appointment demo tersimpan di perangkat ini.",
 						"Demo appointment saved on this device.",
@@ -254,13 +283,13 @@ export default function Portal() {
 				if (!r.ok)
 					throw new Error(te((await r.json()).message || "Gagal menyimpan"));
 				persist([...appointments, await r.json()]);
-				setToast(
+				toast.success(
 					tr("Pengajuan appointment terkirim.", "Appointment request sent."),
 				);
 			}
 			setModal(null);
 		} catch (e) {
-			setToast((e as Error).message);
+			toast.error((e as Error).message);
 		} finally {
 			setBusy(false);
 		}
@@ -277,9 +306,9 @@ export default function Portal() {
 				),
 			);
 			setModal(null);
-			setToast(tr("Appointment diperbarui.", "Appointment updated."));
+			toast.success(tr("Appointment diperbarui.", "Appointment updated."));
 		} catch (e) {
-			setToast(te((e as Error).message));
+			toast.error(te((e as Error).message));
 		} finally {
 			setBusy(false);
 		}
@@ -288,9 +317,9 @@ export default function Portal() {
 		try {
 			if (!demo) await api("DELETE", "/appointments/" + id);
 			persist(appointments.filter((a) => a.id !== id));
-			setToast(tr("Appointment dihapus.", "Appointment deleted."));
+			toast.success(tr("Appointment dihapus.", "Appointment deleted."));
 		} catch (e) {
-			setToast(te((e as Error).message));
+			toast.error(te((e as Error).message));
 		}
 	}
 	function saveCourses(list: SavedCourse[]) {
@@ -318,13 +347,13 @@ export default function Portal() {
 			);
 			if (id) setModal(null);
 			else openCourse(item.id);
-			setToast(
+			toast.success(
 				id
 					? tr("Course diperbarui.", "Course updated.")
 					: tr("Course berhasil diterbitkan.", "Course published."),
 			);
 		} catch (e) {
-			setToast(te((e as Error).message));
+			toast.error(te((e as Error).message));
 		} finally {
 			setBusy(false);
 		}
@@ -338,16 +367,16 @@ export default function Portal() {
 				.filter(isBuiltinCourse)
 				.map((id) => ({ id, hidden: true }) as SavedCourse),
 		]);
-		setToast(
-			error
-				? te(error)
-				: removed.length > 1
+		if (error) toast.error(te(error));
+		else
+			toast.success(
+				removed.length > 1
 					? tr(
 							`${removed.length} course dihapus.`,
 							`${removed.length} courses deleted.`,
 						)
 					: tr("Course dihapus.", "Course deleted."),
-		);
+			);
 	}
 	function saveMaterials(list: Material[]) {
 		setMaterials(list);
@@ -364,16 +393,16 @@ export default function Portal() {
 				.filter(isBuiltin)
 				.map((id) => ({ id, hidden: true }) as Material),
 		]);
-		setToast(
-			error
-				? te(error)
-				: removed.length > 1
+		if (error) toast.error(te(error));
+		else
+			toast.success(
+				removed.length > 1
 					? tr(
 							`${removed.length} materi dihapus.`,
 							`${removed.length} materials deleted.`,
 						)
 					: tr("Materi dihapus.", "Material deleted."),
-		);
+			);
 	}
 	async function submitMaterial(data: MaterialData) {
 		setBusy(true);
@@ -395,13 +424,13 @@ export default function Portal() {
 			);
 			if (isBuiltin(item.id)) setModal(null);
 			else openCourse(item.courseId);
-			setToast(
+			toast.success(
 				id
 					? tr("Materi diperbarui.", "Material updated.")
 					: tr("Materi berhasil diterbitkan.", "Material published."),
 			);
 		} catch (e) {
-			setToast(te((e as Error).message));
+			toast.error(te((e as Error).message));
 		} finally {
 			setBusy(false);
 		}
@@ -420,17 +449,17 @@ export default function Portal() {
 				}
 			}
 			persist(appointments.map((a) => (a.id === id ? { ...a, status } : a)));
-			setToast(
+			toast.success(
 				tr("Status appointment diperbarui", "Appointment status updated"),
 			);
 		} catch (e) {
-			setToast((e as Error).message);
+			toast.error((e as Error).message);
 		}
 	}
 	async function contact(e: React.FormEvent<HTMLFormElement>) {
 		e.preventDefault();
 		if (demo) {
-			setToast(
+			toast.info(
 				tr(
 					"Mode demo: tidak ada pesan yang dikirim ke Discord.",
 					"Demo mode: no message was sent to Discord.",
@@ -447,12 +476,12 @@ export default function Portal() {
 			});
 			if (!r.ok)
 				throw Error(te((await r.json()).message || "Pesan belum terkirim"));
-			setToast(
+			toast.success(
 				tr("Permohonan terkirim ke chat-ooc.", "Request sent to chat-ooc."),
 			);
 			setModal(null);
 		} catch (e) {
-			setToast((e as Error).message);
+			toast.error((e as Error).message);
 		} finally {
 			setBusy(false);
 		}
@@ -484,7 +513,7 @@ export default function Portal() {
 	function openModule(m: Module) {
 		// Pengelola tetap bisa membuka modul kosong untuk mengisinya.
 		if (!hasContent(m) && !staff) {
-			setToast(
+			toast.info(
 				tr(
 					"Materi ini masih dalam tahap penyusunan Diklat.",
 					"Diklat is still preparing this material.",
@@ -687,8 +716,14 @@ export default function Portal() {
 							aria-label={tr("Keluar", "Log out")}
 							className="icon-button"
 							onClick={async () => {
-								await fetch("/api/logout", { method: "POST" });
-								location.reload();
+								const r = await fetch("/api/logout", {
+									method: "POST",
+								}).catch(() => null);
+								if (r?.ok) location.replace(location.pathname + "?logout=ok");
+								else
+									toast.error(
+										tr("Logout gagal. Coba lagi.", "Logout failed. Try again."),
+									);
 							}}>
 							<LogOut size={17} />
 						</button>
@@ -735,6 +770,7 @@ export default function Portal() {
 									sessionStorage.removeItem(DEMO_ROLE_KEY);
 									setRole("student");
 									setModal(null);
+									toast.success(tr("Berhasil logout.", "You are logged out."));
 								}}>
 								<LogOut size={15} /> {tr("Keluar Diklat", "Leave Diklat")}
 							</button>
@@ -775,6 +811,10 @@ export default function Portal() {
 							transition={{ duration: 0.2 }}>
 							{page === "dashboard" && (
 								<>
+									<AnnouncementSpotlight
+										demo={demo}
+										onManage={staff ? () => go("announcement") : undefined}
+									/>
 									<section className="welcome">
 										<div>
 											<div className="eyebrow">SATU MIMPI MEDICAL CENTER</div>
@@ -879,10 +919,10 @@ export default function Portal() {
 											</span>
 											<div>
 												<b>
-													{
-														appointments.filter((a) => a.status !== "Ditolak")
-															.length
-													}{" "}
+													{appointments.filter((a) => a.status !== "Ditolak")
+														.length +
+														events.filter((e) => eventStart(e) > Date.now())
+															.length}{" "}
 													<small>
 														{tr("agenda belajar", "study sessions")}
 													</small>
@@ -896,7 +936,6 @@ export default function Portal() {
 											</div>
 										</div>
 									</section>
-									<Announcements staff={staff} demo={demo} overview />
 									<div className="section-heading">
 										<div>
 											<h2>
@@ -1010,10 +1049,15 @@ export default function Portal() {
 											appointments={appointments}
 											demo={demo}
 											onOpen={() => go("calendar")}
-											onCreate={() => {
-												go("appointment");
-												setModal("appointment");
-											}}
+											onLoad={setEvents}
+											onCreate={
+												features.appointment
+													? () => {
+															go("appointment");
+															setModal("appointment");
+														}
+													: undefined
+											}
 										/>
 									</div>
 									<p className="footnote">
@@ -1313,25 +1357,27 @@ export default function Portal() {
 											"3D Anatomy & Learning Studio",
 										)}
 										description={tr(
-											"Eksplorasi struktur tubuh dan buat catatan visual bersama materi belajarmu.",
-											"Explore the structures of the body and make visual notes alongside your material.",
+											"Eksplorasi struktur tubuh secara interaktif bersama materi belajarmu.",
+											"Explore the structures of the body interactively alongside your material.",
 										)}
 									/>
-									<div className="toolbar">
-										<button
-											className="button"
-											onClick={() => setModal("board")}>
-											<PenTool size={17} />{" "}
-											{tr("Buka kanvas anotasi", "Open annotation canvas")}
-										</button>
-										<a
-											className="text-button"
-											href="https://github.com/wangzh12023/human-atlas-3d"
-											target="_blank"
-											rel="noreferrer">
-											Human Atlas 3D <ExternalLink size={15} />
-										</a>
-									</div>
+									{features.whiteboard && (
+										<div className="toolbar">
+											<button
+												className="button"
+												onClick={() => setModal("board")}>
+												<PenTool size={17} />{" "}
+												{tr("Buka kanvas anotasi", "Open annotation canvas")}
+											</button>
+											<a
+												className="text-button"
+												href="https://github.com/wangzh12023/human-atlas-3d"
+												target="_blank"
+												rel="noreferrer">
+												Human Atlas 3D <ExternalLink size={15} />
+											</a>
+										</div>
+									)}
 									{process.env.NEXT_PUBLIC_ANATOMY_URL ? (
 										<Anatomy src={process.env.NEXT_PUBLIC_ANATOMY_URL} />
 									) : (
@@ -1600,12 +1646,6 @@ export default function Portal() {
 					</>
 				)}
 			</Dialog>
-			{toast && (
-				<div role="status" className="toast">
-					<ShieldCheck size={19} />
-					{toast}
-				</div>
-			)}
 		</div>
 	);
 }

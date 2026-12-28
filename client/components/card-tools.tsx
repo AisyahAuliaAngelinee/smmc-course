@@ -5,32 +5,18 @@ import { useState } from "react";
 import { Checkbox } from "./ui/checkbox";
 import { ConfirmDialog } from "./ui/confirm-dialog";
 import { usePreferences } from "@/lib/preferences";
-// Checkbox dan menu titik tiga di setiap kartu; hapus disetujui lewat popup.
-export default function CardTools({
-  title,
-  warning,
-  checked,
-  onCheck,
-  onEdit,
-  onDelete,
-}: {
+type Actions = {
   title: string;
   warning?: string;
-  checked: boolean;
-  onCheck: (checked: boolean) => void;
   onEdit: () => void;
   onDelete: () => Promise<void>;
-}) {
+};
+// Menu titik tiga berisi Ubah dan Hapus; hapus disetujui lewat popup.
+export function ActionMenu({ title, warning, onEdit, onDelete }: Actions) {
   const { tr } = usePreferences();
   const [confirming, setConfirming] = useState(false);
   return (
     <>
-      <Checkbox
-        className="card-check"
-        aria-label={`${tr("Pilih", "Select")} ${title}`}
-        checked={checked}
-        onCheckedChange={(v) => onCheck(v === true)}
-      />
       <M.Root>
         <M.DropdownMenuTrigger
           className="card-menu"
@@ -62,6 +48,25 @@ export default function CardTools({
         onOpenChange={setConfirming}
         onConfirm={onDelete}
       />
+    </>
+  );
+}
+// Checkbox dan menu titik tiga di pojok setiap kartu.
+export default function CardTools({
+  checked,
+  onCheck,
+  ...actions
+}: Actions & { checked: boolean; onCheck: (checked: boolean) => void }) {
+  const { tr } = usePreferences();
+  return (
+    <>
+      <Checkbox
+        className="card-check"
+        aria-label={`${tr("Pilih", "Select")} ${actions.title}`}
+        checked={checked}
+        onCheckedChange={(v) => onCheck(v === true)}
+      />
+      <ActionMenu {...actions} />
     </>
   );
 }

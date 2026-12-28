@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import "./globals.css";
+import { Toaster } from "@/components/ui/toaster";
 export const metadata: Metadata = {
   title: "SMMC Course — Learn. Practice. Care.",
   description: "Portal pembelajaran dan Diklat Rumah Sakit Satu Mimpi.",
@@ -16,7 +17,11 @@ export default function RootLayout({
       <head>
         <script dangerouslySetInnerHTML={{ __html: applyPreferences }} />
       </head>
-      <body>{children}</body>
+      <body>
+        {/* Di depan agar siap sebelum halaman mengirim pemberitahuan. */}
+        <Toaster />
+        {children}
+      </body>
     </html>
   );
 }

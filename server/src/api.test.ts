@@ -112,7 +112,7 @@ async function login(user: string) {
   const { location } = await b("GET", "/auth/discord");
   const state = new URL(location).searchParams.get("state");
   const done = await b("GET", `/auth/callback?code=${user}&state=${state}`);
-  assert.equal(done.location, ORIGIN);
+  assert.equal(done.location, ORIGIN + "/?login=ok");
   return b;
 }
 const day = (n: number) =>
@@ -319,6 +319,37 @@ test("agenda: Staff Management menerbitkan, tamu tidak, pendaftaran tidak ganda"
   assert.equal(listed.desc, event.desc);
   assert.equal(listed.registered, false);
   assert.equal("attendees" in listed || "createdBy" in listed, false);
+});
+test("agenda: menit bebas, ikon dan warna tersimpan, nilai lain ditolak", async () => {
+  const staff = await login("staf");
+  const event = {
+    title: "Simulasi gawat darurat",
+    date: day(6),
+    time: "19:45",
+    icon: "siren",
+    color: "#c2414d",
+  };
+  const { status, json } = await staff("POST", "/events", event);
+  assert.equal(status, 201);
+  const put = (data: object) =>
+    staff("PUT", "/events/" + json.id, { ...event, ...data });
+  assert.equal((await put({ time: "08:05", icon: "syringe" })).status, 200);
+  const saved = (await staff("GET", "/events")).json.find(
+    (e: { id: string }) => e.id === json.id,
+  );
+  assert.deepEqual(
+    [saved.time, saved.icon, saved.color],
+    ["08:05", "syringe", "#c2414d"],
+  );
+  for (const bad of [
+    { time: "19:60" },
+    { icon: "tidak-ada" },
+    { color: "red;position:fixed" },
+  ])
+    assert.equal((await put(bad)).status, 400);
+  const { icon, color, ...plain } = event;
+  const other = (await staff("POST", "/events", plain)).json;
+  assert.deepEqual([other.icon, other.color], ["calendar", "#1f7a63"]);
 });
 test("materi: hanya Diklat menambah, publik membaca", async () => {
   const boss = await login("boss"),

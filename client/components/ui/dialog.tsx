@@ -4,11 +4,14 @@ import { X } from "lucide-react";
 import { usePreferences } from "@/lib/preferences";
 export function Dialog({
   title,
+  banner,
   children,
   open,
   onOpenChange,
 }: {
   title: string;
+  // Kepala dialog bergambar; judulnya tetap dibacakan pembaca layar.
+  banner?: React.ReactNode;
   children: React.ReactNode;
   open: boolean;
   onOpenChange: (value: boolean) => void;
@@ -18,8 +21,16 @@ export function Dialog({
     <D.Root open={open} onOpenChange={onOpenChange}>
       <D.Portal>
         <D.Overlay className="dialog-overlay" />
-        <D.Content className="dialog-content">
-          <D.Title>{title}</D.Title>
+        <D.Content
+          className={banner ? "dialog-content with-banner" : "dialog-content"}
+          // Menutup pemberitahuan tidak ikut menutup dialog.
+          onInteractOutside={(e) =>
+            (e.target as Element).closest?.("[data-sonner-toaster]") &&
+            e.preventDefault()
+          }
+        >
+          <D.Title className={banner ? "sr-only" : undefined}>{title}</D.Title>
+          {banner}
           <D.Description className="sr-only">
             {tr(
               "Detail dan tindakan SMMC Course",

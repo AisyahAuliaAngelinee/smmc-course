@@ -14,7 +14,7 @@ import {
 import type { Request, Response } from "express";
 import { AuthService } from "../auth/auth.service.js";
 import { validate } from "../common/http.js";
-import { futureDate } from "../policy.js";
+import { futureTime } from "../policy.js";
 import { eventInput } from "./event.model.js";
 import { EventsService } from "./events.service.js";
 @Controller("api/events")
@@ -29,8 +29,10 @@ export class EventsController {
   @Post() async create(@Req() req: Request, @Body() body: unknown) {
     const actor = await this.auth.diklat(req);
     const data = validate(eventInput, body);
-    if (!futureDate(data.date, data.time))
-      throw new BadRequestException("Pilih jam bulat pada tanggal mendatang.");
+    if (!futureTime(data.date, data.time))
+      throw new BadRequestException(
+        "Pilih jadwal mendatang, maksimal satu tahun.",
+      );
     return this.events.create(actor, data);
   }
   @Put(":id") async update(
