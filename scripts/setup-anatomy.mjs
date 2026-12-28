@@ -8,7 +8,8 @@ const root = resolve(import.meta.dirname, ".."),
   vendor = resolve(root, "vendor/human-atlas-3d");
 const run = (command, ...args) =>
   execFileSync(command, args, { cwd: vendor, stdio: "inherit" });
-if (!existsSync(vendor)) {
+// Cache build Vercel dapat memulihkan folder ini hanya dengan node_modules, jadi periksa isinya.
+if (!existsSync(resolve(vendor, "package-lock.json"))) {
   mkdirSync(vendor, { recursive: true });
   run("git", "init", "-q");
   run("git", "fetch", "-q", "--depth", "1", REPO, COMMIT);
