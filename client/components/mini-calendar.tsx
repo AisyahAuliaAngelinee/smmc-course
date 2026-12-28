@@ -60,7 +60,7 @@ export default function MiniCalendar({
     ...events.map((e) => ({
       id: e.id,
       title: e.title,
-      owner: tv(e.type),
+      owner: "Event",
       at: `${e.date} ${e.time}`,
       done: `${e.date} ${e.time}` < current,
       approved: true,

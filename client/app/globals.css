@@ -585,20 +585,100 @@ h1 {
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 17px;
 }
+/* Tombol di atas kartu ikut bergerak bersama kartunya. */
 .course-item {
+  position: relative;
   display: flex;
   flex-direction: column;
-  gap: 8px;
   min-width: 0;
+  transition: transform 0.2s;
 }
 .course-item .course-card {
   flex: 1;
 }
-.toolbar-actions {
+.course-item:hover {
+  transform: translateY(-4px);
+}
+.course-item .course-card:hover {
+  transform: none;
+}
+.card-menu {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: #fff;
+  z-index: 3;
+}
+.course-item:has(.card-menu) .decoration-plus {
+  display: none;
+}
+.guide-item {
+  position: relative;
+  display: grid;
+  min-width: 0;
+}
+.guide-item .card-menu {
+  top: calc(50% - 16px);
+}
+.guide-item .card-check {
+  top: calc(50% - 12px);
+}
+.guide-item:has(.card-menu) .guide-card {
+  padding-right: 88px;
+}
+.announcement:has(.card-menu) {
+  position: relative;
+  padding-right: 92px;
+}
+.card-check {
+  position: absolute;
+  top: 14px;
+  right: 50px;
+  z-index: 3;
+}
+.selection-bar {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 10px;
+  gap: 14px;
+  min-height: 36px;
+  margin: 16px 0;
+}
+.selection-bar label {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 12px;
+  cursor: pointer;
+}
+.course-detail > .selection-bar {
+  margin-bottom: 0;
+}
+.checkbox {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 1.5px solid #9fb3a8;
+  border-radius: 6px;
+  background: #fff;
+}
+.checkbox:not([data-state="unchecked"]) {
+  border-color: var(--green);
+  background: var(--green);
+  color: #fff;
+}
+.checkbox-indicator {
+  display: grid;
 }
 .course-card {
   display: flex;
@@ -699,21 +779,6 @@ h1 {
   font-size: 10px;
   line-height: 1.7;
   min-height: 52px;
-}
-.course-meta {
-  display: flex;
-  justify-content: space-between;
-  border-top: 1px solid #eef1ee;
-  margin-top: 15px;
-  padding-top: 12px;
-  color: #89958e;
-  font-size: 8px;
-  gap: 5px;
-}
-.course-meta span {
-  display: flex;
-  align-items: center;
-  gap: 4px;
 }
 .bottom-grid {
   display: grid;
@@ -828,6 +893,12 @@ footer {
   display: grid;
   gap: 14px;
   margin-top: 25px;
+}
+.overview-announcements {
+  margin-bottom: 30px;
+}
+.overview-announcements .announcement-list {
+  margin-top: 0;
 }
 .announcement {
   background: #fff;
@@ -1044,6 +1115,131 @@ td small {
   font-size: 13px;
   margin-bottom: 22px;
 }
+/* Select, dropdown, dan popup hapus. */
+.select-trigger {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  text-align: left;
+}
+.popover {
+  min-width: 150px;
+  padding: 5px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: #fff;
+  color: var(--navy);
+  box-shadow: 0 12px 34px #0a2a1f24;
+  z-index: 60;
+}
+.select-content {
+  width: var(--radix-select-trigger-width);
+  max-height: min(320px, var(--radix-select-content-available-height));
+  overflow: hidden;
+}
+.popover-item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 10px 12px;
+  border-radius: 6px;
+  font-size: 13px;
+  outline: none;
+  cursor: pointer;
+}
+.popover-item[data-highlighted] {
+  background: #e8f2eb;
+}
+.popover-check {
+  margin-left: auto;
+  color: var(--green);
+}
+.popover-item.danger {
+  color: #c62828;
+}
+.button.danger {
+  background: #c62828;
+  color: #fff;
+}
+.confirm-dialog {
+  position: fixed;
+  inset: 0;
+  width: min(430px, 90vw);
+  height: fit-content;
+  max-height: 85vh;
+  margin: auto;
+  padding: 26px;
+  overflow: auto;
+  border-radius: 14px;
+  background: #fff;
+  box-shadow: 0 20px 90px #001a2744;
+  z-index: 55;
+}
+.confirm-dialog h2 {
+  font-size: 18px;
+  margin-bottom: 10px;
+}
+.confirm-dialog p {
+  font-size: 13px;
+  line-height: 1.7;
+}
+.confirm-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 22px;
+}
+.picker {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
+  gap: 9px;
+  border: 0;
+  margin: 0 0 19px;
+  padding: 0;
+  min-width: 0;
+}
+.picker legend {
+  font-size: 12px;
+  font-weight: 600;
+  margin-bottom: 8px;
+  padding: 0;
+}
+.dialog-content .picker label {
+  position: relative;
+  align-items: center;
+  gap: 7px;
+  margin: 0;
+  padding: 10px 6px;
+  border: 1px solid #dce5df;
+  border-radius: 9px;
+  font-size: 10px;
+  font-weight: 500;
+  text-align: center;
+  cursor: pointer;
+}
+.dialog-content .picker label:has(:checked) {
+  border-color: var(--green);
+  box-shadow: 0 0 0 1px var(--green);
+}
+.dialog-content .picker label:has(:focus-visible) {
+  outline: 2px solid var(--green);
+  outline-offset: 2px;
+}
+.dialog-content .picker input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.picker-preview {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+}
 .dialog-content label {
   display: flex;
   flex-direction: column;
@@ -1054,7 +1250,7 @@ td small {
 }
 .dialog-content input,
 .dialog-content textarea,
-.dialog-content select {
+.select-trigger {
   padding: 12px;
   border: 1px solid #dce5df;
   border-radius: 7px;
@@ -1080,15 +1276,25 @@ td small {
 .inline-actions .danger {
   color: #c62828;
 }
-[data-theme="dark"] .inline-actions .danger {
+[data-theme="dark"] :is(.inline-actions .danger, .popover-item.danger) {
   color: #ff8a80;
+}
+[data-theme="dark"] :is(.popover, .confirm-dialog, .card-menu) {
+  background: #1e2f2c;
+  border-color: #3a4d48;
+}
+[data-theme="dark"] .popover-item[data-highlighted] {
+  background: #2b4b42;
+}
+[data-theme="dark"] .checkbox[data-state="unchecked"] {
+  background: #1e2f2c;
+  border-color: #6a8278;
+}
+[data-theme="dark"] .dialog-content .picker label:not(:has(:checked)) {
+  border-color: #3a4d48;
 }
 .dialog-content .manage-actions {
   margin: 14px 0 20px;
-}
-.announcement .manage-actions {
-  float: right;
-  margin: 0 0 10px 16px;
 }
 .row-actions {
   display: flex;
@@ -1364,7 +1570,7 @@ td small {
   margin: 20px 0;
 }
 /* Paling banyak tiga kartu per baris. */
-.module-grid .course-card {
+.module-grid > .course-item {
   flex: 1 1 max(300px, calc(33.33% - 17px));
 }
 /* Empat modul tampil dua-dua, bukan tiga dan satu. */
@@ -1623,10 +1829,6 @@ td small {
     font-size: 9px;
     min-height: 60px;
   }
-  .course-meta {
-    flex-direction: column;
-    gap: 6px;
-  }
   .section-heading h2 {
     font-size: 16px;
   }
@@ -1657,7 +1859,7 @@ td small {
   .large .course-art {
     height: 180px;
   }
-  .module-grid > .course-card.course-card {
+  .module-grid > .course-item.course-item {
     flex-basis: 100%;
   }
   .toolbar {
@@ -2171,7 +2373,7 @@ td small {
     .inline-actions button,
     .dialog-content input,
     .dialog-content textarea,
-    .dialog-content select
+    .select-trigger
   ) {
   background: #1e2f2c;
   border-color: #3a4d48;
@@ -2228,7 +2430,6 @@ td small {
     .demo-note,
     .eyebrow,
     .course-category,
-    .course-meta,
     .course-body h3 svg,
     .footnote,
     footer,
@@ -2236,9 +2437,6 @@ td small {
     .dialog-close
   ) {
   color: #93a59e;
-}
-[data-theme="dark"] .course-meta {
-  border-color: var(--line);
 }
 [data-theme="dark"] .course-card:hover {
   box-shadow: 0 12px 30px #0006;

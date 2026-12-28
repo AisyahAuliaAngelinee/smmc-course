@@ -17,8 +17,6 @@ export function allCourses(
       group,
       color: c.color,
       icon: c.icon,
-      ...(c.lessons ? { lessons: c.lessons } : {}),
-      ...(c.duration ? { duration: t(c.duration) } : {}),
     }));
   return [
     ...[...builtin(levels, "levels"), ...builtin(topicCourses, "topics")].map(

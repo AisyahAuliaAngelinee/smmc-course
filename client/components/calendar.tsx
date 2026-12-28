@@ -16,10 +16,9 @@ import { usePreferences } from "@/lib/preferences";
 export type Event = {
   id: string;
   title: string;
-  type: string;
+  desc?: string;
   date: string;
   time: string;
-  capacity: number;
   registeredCount?: number;
   registered?: boolean;
 };
@@ -30,7 +29,6 @@ export async function loadEvents(demo: boolean): Promise<Event[]> {
   if (!r.ok) throw Error("Gagal memuat");
   return r.json();
 }
-const isFull = (e: Event) => (e.registeredCount ?? 0) >= e.capacity;
 export default function Calendar({
   appointments,
   staff,
@@ -76,13 +74,12 @@ export default function Calendar({
     e.preventDefault();
     setBusy(true);
     setMessage("");
-    const f = Object.fromEntries(new FormData(e.currentTarget));
-    const data = { ...f, capacity: Number(f.capacity) };
+    const data = Object.fromEntries(new FormData(e.currentTarget));
     try {
-      const moved = f.date !== draft?.date || f.time !== draft?.time;
+      const moved = data.date !== draft?.date || data.time !== draft?.time;
       if (
         moved &&
-        new Date(`${f.date}T${f.time}:00+07:00`).getTime() <= Date.now()
+        new Date(`${data.date}T${data.time}:00+07:00`).getTime() <= Date.now()
       )
         throw Error(tr("Pilih jadwal mendatang.", "Choose a future time."));
       if (draft) {
@@ -120,8 +117,6 @@ export default function Calendar({
     try {
       if (selected.registered)
         throw Error(tr("Kamu sudah terdaftar.", "You are already registered."));
-      if (isFull(selected))
-        throw Error(tr("Kapasitas agenda sudah penuh.", "This event is full."));
       if (!demo) {
         const r = await fetch(`/api/events/${selected.id}/join`, {
           method: "POST",
@@ -300,28 +295,16 @@ export default function Calendar({
                 maxLength={120}
               />
             </label>
+            <label>
+              {tr("Deskripsi (opsional)", "Description (optional)")}
+              <textarea
+                name="desc"
+                defaultValue={draft?.desc}
+                maxLength={2000}
+                rows={4}
+              />
+            </label>
             <div className="form-grid">
-              <label>
-                {tr("Jenis", "Type")}
-                <select name="type" defaultValue={draft?.type}>
-                  <option value="Pelatihan">{tv("Pelatihan")}</option>
-                  <option value="Pendaftaran calon baru">
-                    {tv("Pendaftaran calon baru")}
-                  </option>
-                  <option value="Ujian bersama">{tv("Ujian bersama")}</option>
-                </select>
-              </label>
-              <label>
-                {tr("Kapasitas peserta", "Capacity")}
-                <input
-                  name="capacity"
-                  type="number"
-                  min="1"
-                  max="200"
-                  defaultValue={draft?.capacity ?? 20}
-                  required
-                />
-              </label>
               <label>
                 {tr("Tanggal", "Date")}
                 <input
@@ -363,26 +346,26 @@ export default function Calendar({
                 />
               )}
               <p className="modal-intro">
-                {tv(selected.type)} · {selected.date} · {selected.time} WIB
+                {selected.date} · {selected.time} WIB
               </p>
+              {selected.desc && (
+                <p className="material-content">{selected.desc}</p>
+              )}
               <div className="info-box">
-                <Users size={16} /> {selected.registeredCount ?? 0} /{" "}
-                {selected.capacity}{" "}
+                <Users size={16} /> {selected.registeredCount ?? 0}{" "}
                 {tr("peserta terdaftar", "participants registered")}
               </div>
               <button
                 className="button"
-                disabled={busy || selected.registered || isFull(selected)}
+                disabled={busy || selected.registered}
                 onClick={join}
               >
                 {selected.registered
                   ? tr("Sudah terdaftar", "Already registered")
-                  : isFull(selected)
-                    ? tr("Kapasitas penuh", "Full")
-                    : tr(
-                        "Ikuti pembelajaran / kegiatan",
-                        "Join this session / event",
-                      )}
+                  : tr(
+                      "Ikuti pembelajaran / kegiatan",
+                      "Join this session / event",
+                    )}
               </button>
             </>
           )

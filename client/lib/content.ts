@@ -14,9 +14,6 @@ type Course = {
   title: Text;
   category: Text;
   desc: Text;
-  // Hanya jenjang karier yang memiliki rancangan jumlah materi dan durasi.
-  lessons?: number;
-  duration?: Text;
   color: string;
   icon: string;
   topics: Topic[];
@@ -30,8 +27,6 @@ export const levels: Course[] = [
       "Langkah pertama menjadi tenaga medis yang profesional dan penuh empati.",
       "The first step toward becoming a professional, empathetic medic.",
     ),
-    lessons: 8,
-    duration: L("2 jam 40 menit", "2 h 40 min"),
     color: "mint",
     icon: "stethoscope",
     topics: [
@@ -65,8 +60,6 @@ export const levels: Course[] = [
       "Bangun keterampilan pemeriksaan dan pemahaman dasar pelayanan pasien.",
       "Build examination skills and a basic understanding of patient care.",
     ),
-    lessons: 12,
-    duration: L("4 jam 15 menit", "4 h 15 min"),
     color: "blue",
     icon: "heart",
     topics: [
@@ -84,8 +77,6 @@ export const levels: Course[] = [
       "Kembangkan penalaran klinis melalui diskusi kasus dan pembelajaran terarah.",
       "Develop clinical reasoning through case discussions and guided learning.",
     ),
-    lessons: 16,
-    duration: L("6 jam 20 menit", "6 h 20 min"),
     color: "peach",
     icon: "clipboard",
     topics: [
@@ -103,8 +94,6 @@ export const levels: Course[] = [
       "Perdalam bidang pilihan dan bagikan pengetahuan bersama tim spesialis.",
       "Go deeper into your chosen field and share knowledge with the specialist team.",
     ),
-    lessons: 10,
-    duration: L("5 jam 30 menit", "5 h 30 min"),
     color: "lavender",
     icon: "brain",
     topics: [
@@ -512,8 +501,6 @@ export type SavedCourse = {
   group: "levels" | "topics";
   color: string;
   icon: string;
-  lessons?: number;
-  duration?: string;
   hidden?: boolean;
 };
 export type MaterialFile = { name: string; url: string; size: number };
@@ -562,9 +549,6 @@ export const values: Record<string, string> = {
   "Tim FTO": "FTO Team",
   "Tim Diklat": "Diklat Team",
   Direksi: "Board of Directors",
-  Pelatihan: "Training",
-  "Pendaftaran calon baru": "New candidate registration",
-  "Ujian bersama": "Group exam",
 };
 export const serverMessages: Record<string, string> = {
   "Agenda tidak ditemukan": "Event not found",
@@ -587,8 +571,6 @@ export const serverMessages: Record<string, string> = {
     "The integration is not configured. Contact an administrator.",
   "Isi nama agar mentor dapat mengenalimu.":
     "Enter your name so the mentor can recognise you.",
-  "Kapasitas tidak boleh kurang dari jumlah peserta terdaftar.":
-    "Capacity cannot be lower than the number of registered participants.",
   "Login hanya untuk role Direksi atau Staff Management di server SMMC.":
     "Login is only for the Direksi or Staff Management role on the SMMC server.",
   "Login Discord dibatalkan": "Discord login was cancelled",

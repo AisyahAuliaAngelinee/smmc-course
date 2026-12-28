@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ComponentProps } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -11,7 +11,6 @@ import {
 	BookOpen,
 	CalendarDays,
 	ChevronRight,
-	Clock,
 	GraduationCap,
 	HeartPulse,
 	LayoutDashboard,
@@ -20,15 +19,7 @@ import {
 	Search as SearchIcon,
 	ShieldCheck,
 	Sparkles,
-	Stethoscope,
-	ClipboardCheck,
-	IdCard,
-	Shirt,
-	Newspaper,
 	Megaphone,
-	Network,
-	ReceiptText,
-	Brain,
 	Plus,
 	Check,
 	ExternalLink,
@@ -37,18 +28,21 @@ import {
 } from "lucide-react";
 import { Dialog } from "./ui/dialog";
 import { Button } from "./ui/button";
+import { Select } from "./ui/select";
 import Avatar from "./avatar";
 import ManageActions from "./manage-actions";
 import Anatomy from "./anatomy";
 import Announcements from "./announcements";
 import Calendar from "./calendar";
+import CardTools from "./card-tools";
 import CourseForm, { type CourseData } from "./course-form";
 import Guide from "./guide";
 import MaterialForm, { type MaterialData } from "./material-form";
 import MiniCalendar from "./mini-calendar";
 import Preferences from "./preferences";
+import SelectionBar from "./selection-bar";
 import Search, { type SearchItem } from "./search";
-import { api } from "@/lib/api";
+import { api, deleteEach } from "@/lib/api";
 import { allCourses, isBuiltinCourse } from "@/lib/courses";
 import {
 	allModules,
@@ -58,6 +52,7 @@ import {
 	sharedCourses,
 	type Module,
 } from "@/lib/modules";
+import { icons } from "@/lib/icons";
 import { usePreferences } from "@/lib/preferences";
 import { DEMO_ROLE_KEY, demo } from "@/lib/demo";
 import {
@@ -78,18 +73,6 @@ const nav = [
 	["anatomy-3d", { id: "Anatomi 3D", en: "3D Anatomy" }, Activity],
 	["calendar", { id: "Kalender", en: "Calendar" }, CalendarDays],
 ] as const;
-const icons = {
-	stethoscope: Stethoscope,
-	heart: HeartPulse,
-	clipboard: ClipboardCheck,
-	brain: Brain,
-	card: IdCard,
-	shirt: Shirt,
-	news: Newspaper,
-	book: BookOpen,
-	price: ReceiptText,
-	organization: Network,
-};
 // Profil pengelola dari server Discord SMMC.
 type User = {
 	id: string;
@@ -118,6 +101,8 @@ export default function Portal() {
 		[editedCourseId, setEditedCourseId] = useState(""),
 		[materials, setMaterials] = useState<Material[]>([]),
 		[materialId, setMaterialId] = useState(""),
+		// Kartu yang dicentang untuk dihapus sekaligus.
+		[picked, setPicked] = useState<string[]>([]),
 		[appointmentId, setAppointmentId] = useState(""),
 		[user, setUser] = useState<User | null>(null),
 		[busy, setBusy] = useState(false);
@@ -182,6 +167,7 @@ export default function Portal() {
 		addEventListener("popstate", close);
 		return () => removeEventListener("popstate", close);
 	}, []);
+	useEffect(() => setPicked([]), [page, courseId]);
 	useEffect(() => {
 		if (toast) {
 			const t = setTimeout(() => setToast(""), 4500);
@@ -343,38 +329,51 @@ export default function Portal() {
 			setBusy(false);
 		}
 	}
-	async function removeCourse(id: string) {
-		try {
-			if (!demo) await api("DELETE", "/courses/" + id);
-			const others = (savedCourses || []).filter((c) => c.id !== id);
-			saveCourses(
-				isBuiltinCourse(id)
-					? [...others, { id, hidden: true } as SavedCourse]
-					: others,
-			);
-			go("course");
-			setToast(tr("Course dihapus.", "Course deleted."));
-		} catch (e) {
-			setToast(te((e as Error).message));
-		}
+	async function removeCourses(ids: string[]) {
+		const { removed, error } = await deleteEach("/courses", ids, demo);
+		setPicked((all) => all.filter((id) => !removed.includes(id)));
+		saveCourses([
+			...(savedCourses || []).filter((c) => !removed.includes(c.id)),
+			...removed
+				.filter(isBuiltinCourse)
+				.map((id) => ({ id, hidden: true }) as SavedCourse),
+		]);
+		setToast(
+			error
+				? te(error)
+				: removed.length > 1
+					? tr(
+							`${removed.length} course dihapus.`,
+							`${removed.length} courses deleted.`,
+						)
+					: tr("Course dihapus.", "Course deleted."),
+		);
 	}
 	function saveMaterials(list: Material[]) {
 		setMaterials(list);
 		if (demo) localStorage.setItem("smmc-materials", JSON.stringify(list));
 	}
-	async function removeMaterial(id: string) {
-		try {
-			if (!demo) await api("DELETE", "/materials/" + id);
-			setModal(null);
-			const others = materials.filter((m) => m.id !== id);
-			// Modul bawaan ditandai tersembunyi karena aslinya ada di kode.
-			saveMaterials(
-				isBuiltin(id) ? [...others, { id, hidden: true } as Material] : others,
-			);
-			setToast(tr("Materi dihapus.", "Material deleted."));
-		} catch (e) {
-			setToast(te((e as Error).message));
-		}
+	async function removeMaterials(ids: string[]) {
+		const { removed, error } = await deleteEach("/materials", ids, demo);
+		if (removed.length) setModal(null);
+		setPicked((all) => all.filter((id) => !removed.includes(id)));
+		// Modul bawaan ditandai tersembunyi karena aslinya ada di kode.
+		saveMaterials([
+			...materials.filter((m) => !removed.includes(m.id)),
+			...removed
+				.filter(isBuiltin)
+				.map((id) => ({ id, hidden: true }) as Material),
+		]);
+		setToast(
+			error
+				? te(error)
+				: removed.length > 1
+					? tr(
+							`${removed.length} materi dihapus.`,
+							`${removed.length} materials deleted.`,
+						)
+					: tr("Materi dihapus.", "Material deleted."),
+		);
 	}
 	async function submitMaterial(data: MaterialData) {
 		setBusy(true);
@@ -516,27 +515,83 @@ export default function Portal() {
 		},
 	];
 	const staff = role === "staff";
-	const courseActions = (c: (typeof courses)[number]) => {
-		const count = courseModules(modules, c.id).length;
-		return (
-			<ManageActions
-				label={c.title}
+	const options = (values: string[]) =>
+		values.map((value) => ({ value, label: tv(value) }));
+	const pageModules = activeCourse
+		? courseModules(modules, activeCourse.id)
+		: [];
+	const selection = (id: string) => ({
+		checked: picked.includes(id),
+		onCheck: (v: boolean) =>
+			setPicked((all) => (v ? [...all, id] : all.filter((x) => x !== id))),
+	});
+	// Panduan bersama tidak dihitung karena tetap ada di Ringkasan.
+	const lostWith = (ids: string[]) => {
+		const count = modules.filter(
+			(m) => !m.guide && ids.includes(m.courseId),
+		).length;
+		return count
+			? tr(
+					`${count} materi di dalamnya ikut hilang.`,
+					`${count} materials inside will disappear too.`,
+				)
+			: undefined;
+	};
+	const courseActions = (c: (typeof courses)[number]) => ({
+		...selection(c.id),
+		warning: lostWith([c.id]),
+		onEdit: () => {
+			setEditedCourseId(c.id);
+			setModal("edit-course");
+		},
+		onDelete: () => removeCourses([c.id]),
+	});
+	const courseSelection = (items: typeof courses) =>
+		staff && (
+			<SelectionBar
+				items={items}
+				noun={tr("course", "courses")}
+				picked={picked}
+				onPick={setPicked}
+				warning={lostWith(
+					items.filter((c) => picked.includes(c.id)).map((c) => c.id),
+				)}
+				onDelete={removeCourses}
+			/>
+		);
+	const materialSelection = (items: Module[], noun: string) =>
+		staff && (
+			<SelectionBar
+				items={items}
+				noun={noun}
+				picked={picked}
+				onPick={setPicked}
 				warning={
-					count
+					items.some((m) => m.guide && picked.includes(m.id))
 						? tr(
-								`${count} materi di dalamnya ikut hilang.`,
-								`Its ${count} materials will disappear too.`,
+								"Panduan bersama hilang dari Ringkasan dan semua course yang memakainya.",
+								"Shared guides are removed from the Overview and every course that uses them.",
 							)
 						: undefined
 				}
-				onEdit={() => {
-					setEditedCourseId(c.id);
-					setModal("edit-course");
-				}}
-				onDelete={() => removeCourse(c.id)}
+				onDelete={removeMaterials}
 			/>
 		);
-	};
+	const materialActions = (m: Module) => ({
+		warning:
+			m.guide &&
+			tr("Juga hilang dari: ", "Also removed from: ") +
+				[
+					...sharedCourses(m, courses).map((c) => c.title),
+					tr("Ringkasan", "Overview"),
+				].join(", ") +
+				".",
+		onEdit: () => {
+			setMaterialId(m.id);
+			setModal("edit-material");
+		},
+		onDelete: () => removeMaterials([m.id]),
+	});
 	const searchItems: SearchItem[] = [
 		...nav.map(([key, name]) => ({
 			id: "page-" + key,
@@ -841,6 +896,7 @@ export default function Portal() {
 											</div>
 										</div>
 									</section>
+									<Announcements staff={staff} demo={demo} overview />
 									<div className="section-heading">
 										<div>
 											<h2>
@@ -863,51 +919,40 @@ export default function Portal() {
 											<ArrowRight size={16} />
 										</button>
 									</div>
+									{courseSelection(levels)}
 									<div className="course-grid">
 										{levels.map((c) => {
 											const Icon = icons[c.icon as keyof typeof icons];
 											return (
-												<button
-													className="course-card"
-													key={c.id}
-													onClick={() => openCourse(c.id)}>
-													<div className={"course-art " + c.color}>
-														<span className="level-label">{c.category}</span>
-														<div className="art-circle">
-															<Icon size={66} strokeWidth={1.3} />
-														</div>
-														<span className="decoration-plus">+</span>
-														<span className="art-index">
-															{String(levels.indexOf(c) + 1).padStart(2, "0")}
-														</span>
-													</div>
-													<div className="course-body">
-														<span className="course-category">
-															{tr("JALUR BELAJAR", "LEARNING PATH")}
-														</span>
-														<h3>
-															{c.title}
-															<ArrowUpRight size={19} />
-														</h3>
-														<p>{c.desc}</p>
-														{(c.lessons || c.duration) && (
-															<div className="course-meta">
-																{c.lessons && (
-																	<span>
-																		<BookOpen size={13} />
-																		{c.lessons} {tr("materi", "lessons")}*
-																	</span>
-																)}
-																{c.duration && (
-																	<span>
-																		<Clock size={13} />
-																		{c.duration}*
-																	</span>
-																)}
+												<div className="course-item" key={c.id}>
+													<button
+														className="course-card"
+														onClick={() => openCourse(c.id)}>
+														<div className={"course-art " + c.color}>
+															<span className="level-label">{c.category}</span>
+															<div className="art-circle">
+																<Icon size={66} strokeWidth={1.3} />
 															</div>
-														)}
-													</div>
-												</button>
+															<span className="decoration-plus">+</span>
+															<span className="art-index">
+																{String(levels.indexOf(c) + 1).padStart(2, "0")}
+															</span>
+														</div>
+														<div className="course-body">
+															<span className="course-category">
+																{tr("JALUR BELAJAR", "LEARNING PATH")}
+															</span>
+															<h3>
+																{c.title}
+																<ArrowUpRight size={19} />
+															</h3>
+															{c.desc && <p>{c.desc}</p>}
+														</div>
+													</button>
+													{staff && (
+														<CardTools title={c.title} {...courseActions(c)} />
+													)}
+												</div>
 											);
 										})}
 									</div>
@@ -926,25 +971,37 @@ export default function Portal() {
 													</p>
 												</div>
 											</div>
+											{materialSelection(
+												modules.filter((m) => m.guide),
+												tr("panduan", "guides"),
+											)}
 											<div className="guide-grid">
 												{modules.map((m) => {
 													const g = m.guide;
 													if (!g) return null;
 													const Icon = icons[g.icon as keyof typeof icons];
 													return (
-														<button
-															key={m.id}
-															className="guide-card"
-															onClick={() => openModule(m)}>
-															<span className="guide-icon">
-																<Icon size={22} />
-															</span>
-															<div>
-																<h4>{m.title}</h4>
-																<p>{tx(g.subtitle)}</p>
-															</div>
-															<ChevronRight size={17} />
-														</button>
+														<div className="guide-item" key={m.id}>
+															<button
+																className="guide-card"
+																onClick={() => openModule(m)}>
+																<span className="guide-icon">
+																	<Icon size={22} />
+																</span>
+																<div>
+																	<h4>{m.title}</h4>
+																	<p>{tx(g.subtitle)}</p>
+																</div>
+																<ChevronRight size={17} />
+															</button>
+															{staff && (
+																<CardTools
+																	title={m.title}
+																	{...selection(m.id)}
+																	{...materialActions(m)}
+																/>
+															)}
+														</div>
 													);
 												})}
 											</div>
@@ -961,8 +1018,8 @@ export default function Portal() {
 									</div>
 									<p className="footnote">
 										{tr(
-											"*Rancangan kurikulum dan estimasi durasi. Materi di luar panduan referensi menunggu publikasi Diklat.",
-											"*Draft curriculum and estimated durations. Material beyond the reference guides is awaiting publication by Diklat.",
+											"Materi di luar panduan referensi menunggu publikasi Diklat.",
+											"Material beyond the reference guides is awaiting publication by Diklat.",
 										)}
 									</p>
 								</>
@@ -982,19 +1039,22 @@ export default function Portal() {
 												)}
 											</span>
 											{staff && (
-												<div className="toolbar-actions">
-													{courseActions(activeCourse)}
-													<Button onClick={() => setModal("add-material")}>
-														<Plus size={17} />{" "}
-														{tr("Tambah materi", "Add material")}
-													</Button>
-												</div>
+												<Button onClick={() => setModal("add-material")}>
+													<Plus size={17} />{" "}
+													{tr("Tambah materi", "Add material")}
+												</Button>
 											)}
 										</div>
+										{materialSelection(pageModules, tr("materi", "materials"))}
 										<div className="module-grid large">
-											{courseModules(modules, activeCourse.id).map((m, i) => (
+											{pageModules.map((m, i) => (
 												<ModuleCard
 													key={m.id}
+													actions={
+														staff
+															? { ...selection(m.id), ...materialActions(m) }
+															: undefined
+													}
 													number={i + 1}
 													color={activeCourse.color}
 													icon={m.guide?.icon}
@@ -1013,7 +1073,7 @@ export default function Portal() {
 												/>
 											))}
 										</div>
-										{!courseModules(modules, activeCourse.id).length && (
+										{!pageModules.length && (
 											<div className="empty">
 												{tr("Belum ada materi.", "No material yet.")}
 											</div>
@@ -1051,23 +1111,16 @@ export default function Portal() {
 											/>
 										</div>
 										{staff ? (
-											<div className="toolbar-actions">
-												<Button
-													className="secondary"
-													onClick={() => setModal("add-material")}>
-													<Plus size={17} />{" "}
-													{tr("Tambah materi", "Add material")}
-												</Button>
-												<Button onClick={() => setModal("add-course")}>
-													<Plus size={17} /> {tr("Tambah course", "Add course")}
-												</Button>
-											</div>
+											<Button onClick={() => setModal("add-course")}>
+												<Plus size={17} /> {tr("Tambah course", "Add course")}
+											</Button>
 										) : (
 											<span>
 												{filtered.length} {tr("course", "courses")}
 											</span>
 										)}
 									</div>
+									{courseSelection(filtered)}
 									{courseGroups.map(({ key, title, items, grid }) =>
 										items.length ? (
 											<section className="course-group" key={key}>
@@ -1079,7 +1132,6 @@ export default function Portal() {
 														const Icon = icons[c.icon as keyof typeof icons];
 														return (
 															<div className="course-item" key={c.id}>
-																{staff && courseActions(c)}
 																<button
 																	className="course-card"
 																	onClick={() => openCourse(c.id)}>
@@ -1096,21 +1148,15 @@ export default function Portal() {
 																			{c.title}
 																			<ArrowUpRight size={19} />
 																		</h3>
-																		<p>{c.desc}</p>
-																		{(c.lessons || c.duration) && (
-																			<div className="course-meta">
-																				{[
-																					c.lessons &&
-																						`${c.lessons} ${tr("materi direncanakan", "lessons planned")}`,
-																					c.duration &&
-																						`${c.duration} ${tr("estimasi", "estimated")}`,
-																				]
-																					.filter(Boolean)
-																					.join(" · ")}
-																			</div>
-																		)}
+																		{c.desc && <p>{c.desc}</p>}
 																	</div>
 																</button>
+																{staff && (
+																	<CardTools
+																		title={c.title}
+																		{...courseActions(c)}
+																	/>
+																)}
 															</div>
 														);
 													})}
@@ -1358,18 +1404,7 @@ export default function Portal() {
 						{staff && (
 							<ManageActions
 								label={activeModule.title}
-								warning={
-									activeModule.guide &&
-									tr("Juga hilang dari: ", "Also removed from: ") +
-										[
-											...sharedCourses(activeModule, courses).map(
-												(c) => c.title,
-											),
-											tr("Ringkasan", "Overview"),
-										].join(", ")
-								}
-								onEdit={() => setModal("edit-material")}
-								onDelete={() => removeMaterial(activeModule.id)}
+								{...materialActions(activeModule)}
 							/>
 						)}
 						<Guide key={activeModule.id} module={activeModule} />
@@ -1439,23 +1474,23 @@ export default function Portal() {
 						<div className="form-grid">
 							<label>
 								{tr("Jenis appointment", "Appointment type")}
-								<select name="type" defaultValue={editedAppointment?.type}>
-									<option value="Pembelajaran">{tv("Pembelajaran")}</option>
-									<option value="Ujian kenaikan jabatan">
-										{tv("Ujian kenaikan jabatan")}
-									</option>
-									<option value="Konsultasi materi">
-										{tv("Konsultasi materi")}
-									</option>
-								</select>
+								<Select
+									name="type"
+									defaultValue={editedAppointment?.type}
+									options={options([
+										"Pembelajaran",
+										"Ujian kenaikan jabatan",
+										"Konsultasi materi",
+									])}
+								/>
 							</label>
 							<label>
 								Mentor
-								<select name="mentor" defaultValue={editedAppointment?.mentor}>
-									<option value="Tim FTO">{tv("Tim FTO")}</option>
-									<option value="Tim Diklat">{tv("Tim Diklat")}</option>
-									<option value="Direksi">{tv("Direksi")}</option>
-								</select>
+								<Select
+									name="mentor"
+									defaultValue={editedAppointment?.mentor}
+									options={options(["Tim FTO", "Tim Diklat", "Direksi"])}
+								/>
 							</label>
 							<label>
 								{tr("Tanggal", "Date")}
@@ -1486,15 +1521,16 @@ export default function Portal() {
 							{editedAppointment && (
 								<label>
 									Status
-									<select name="status" defaultValue={editedAppointment.status}>
-										{["Menunggu", "Disetujui", "Ditolak", "Dibatalkan"].map(
-											(status) => (
-												<option key={status} value={status}>
-													{tv(status)}
-												</option>
-											),
-										)}
-									</select>
+									<Select
+										name="status"
+										defaultValue={editedAppointment.status}
+										options={options([
+											"Menunggu",
+											"Disetujui",
+											"Ditolak",
+											"Dibatalkan",
+										])}
+									/>
 								</label>
 							)}
 						</div>
@@ -1531,10 +1567,10 @@ export default function Portal() {
 						</label>
 						<label>
 							Role
-							<select name="role">
-								<option>Staff Management</option>
-								<option value="Direksi">{tv("Direksi")}</option>
-							</select>
+							<Select
+								name="role"
+								options={options(["Staff Management", "Direksi"])}
+							/>
 						</label>
 						<div className="info-box">
 							{tr(
@@ -1579,6 +1615,7 @@ function ModuleCard({
 	icon = "book",
 	title,
 	status,
+	actions,
 	onClick,
 }: {
 	number: number;
@@ -1586,28 +1623,33 @@ function ModuleCard({
 	icon?: string;
 	title: string;
 	status: string;
+	// Kosong berarti pengunjung tidak dapat mengelola materi.
+	actions?: Omit<ComponentProps<typeof CardTools>, "title">;
 	onClick: () => void;
 }) {
 	const { tr } = usePreferences();
 	const Icon = icons[icon as keyof typeof icons];
 	return (
-		<button className="course-card" onClick={onClick}>
-			<div className={"course-art " + color}>
-				<span className="level-label">
-					{tr("Modul", "Module")} {number}
-				</span>
-				<div className="art-circle">
-					<Icon size={66} strokeWidth={1.3} />
+		<div className="course-item">
+			<button className="course-card" onClick={onClick}>
+				<div className={"course-art " + color}>
+					<span className="level-label">
+						{tr("Modul", "Module")} {number}
+					</span>
+					<div className="art-circle">
+						<Icon size={66} strokeWidth={1.3} />
+					</div>
 				</div>
-			</div>
-			<div className="course-body">
-				<h3>
-					{title}
-					<ArrowUpRight size={19} />
-				</h3>
-				<p>{status}</p>
-			</div>
-		</button>
+				<div className="course-body">
+					<h3>
+						{title}
+						<ArrowUpRight size={19} />
+					</h3>
+					<p>{status}</p>
+				</div>
+			</button>
+			{actions && <CardTools title={title} {...actions} />}
+		</div>
 	);
 }
 function PageHeading({
@@ -1624,7 +1666,7 @@ function PageHeading({
 				{tr("RUANG BELAJAR SMMC", "SMMC LEARNING SPACE")}
 			</div>
 			<h1>{title}</h1>
-			<p>{description}</p>
+			{description && <p>{description}</p>}
 		</section>
 	);
 }

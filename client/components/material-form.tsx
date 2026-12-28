@@ -10,6 +10,7 @@ import {
 import { sharedCourses, type Module } from "@/lib/modules";
 import FileInput from "./file-input";
 import ImageInput from "./image-input";
+import { Select } from "./ui/select";
 import { usePreferences } from "@/lib/preferences";
 const MAX_SECTIONS = 4,
   MAX_STEPS = 30;
@@ -48,8 +49,6 @@ export default function MaterialForm({
   // Selama mengunggah, urutan langkah dikunci agar gambar tidak masuk ke langkah lain.
   const [uploads, setUploads] = useState(0);
   const uploading = uploads > 0;
-  // Isi teks boleh kosong bila ada langkah atau file.
-  const optional = sections.length > 0 || files.length > 0;
   const shared = draft ? sharedCourses(draft, courses) : [];
   const updateSection = (index: number, change: Partial<DraftSection>) =>
     setSections((all) =>
@@ -144,16 +143,11 @@ export default function MaterialForm({
       {!draft?.builtin && (
         <label>
           Course
-          <select
+          <Select
             name="courseId"
-            defaultValue={draft?.courseId || courseId || courses[0]?.id}
-          >
-            {courses.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.title}
-              </option>
-            ))}
-          </select>
+            defaultValue={draft?.courseId || courseId}
+            options={courses.map((c) => ({ value: c.id, label: c.title }))}
+          />
         </label>
       )}
       <label>
@@ -167,14 +161,10 @@ export default function MaterialForm({
         />
       </label>
       <label>
-        {optional
-          ? tr("Isi atau catatan (opsional)", "Content or notes (optional)")
-          : tr("Isi materi", "Material content")}
+        {tr("Isi materi (opsional)", "Material content (optional)")}
         <textarea
           name="content"
           defaultValue={draft?.content}
-          required={!optional}
-          minLength={optional ? undefined : 10}
           maxLength={20000}
           rows={6}
         />

@@ -9,7 +9,12 @@ import { randomUUID } from "node:crypto";
 import type { Actor } from "../auth/auth.service.js";
 import { DatabaseService } from "../database/database.service.js";
 import { futureDate } from "../policy.js";
-import { EventModel, type Event, type EventInput } from "./event.model.js";
+import {
+  EventModel,
+  MAX_ATTENDEES,
+  type Event,
+  type EventInput,
+} from "./event.model.js";
 @Injectable()
 export class EventsService {
   constructor(@Inject(DatabaseService) private readonly db: DatabaseService) {}
@@ -53,14 +58,7 @@ export class EventsService {
       !futureDate(data.date, data.time)
     )
       throw new BadRequestException("Pilih jam bulat pada tanggal mendatang.");
-    const { matchedCount } = await events.updateOne(
-      { id, $expr: { $lte: [{ $size: "$attendees" }, data.capacity] } },
-      { $set: data },
-    );
-    if (!matchedCount)
-      throw new ConflictException(
-        "Kapasitas tidak boleh kurang dari jumlah peserta terdaftar.",
-      );
+    await events.updateOne({ id }, { $set: data });
   }
   async remove(id: string) {
     const events = await this.db.use(EventModel);
@@ -73,12 +71,12 @@ export class EventsService {
     if (!event) throw new BadRequestException("Agenda tidak ditemukan");
     if (!futureDate(event.date, event.time))
       throw new ConflictException("Pendaftaran sudah ditutup");
-    // Cek kapasitas dan pendaftaran dalam satu operasi atomik.
+    // Pendaftaran ganda dicegah dalam satu operasi atomik.
     const updated = await events.updateOne(
       {
         id,
         attendees: { $nin: actor.ids },
-        $expr: { $lt: [{ $size: "$attendees" }, "$capacity"] },
+        [`attendees.${MAX_ATTENDEES - 1}`]: { $exists: false },
       },
       { $addToSet: { attendees: actor.userId } },
     );

@@ -1,13 +1,13 @@
 import { Schema, model } from "mongoose";
 import { z } from "zod";
-const types = ["Pelatihan", "Pendaftaran calon baru", "Ujian bersama"] as const;
+// Pengaman agar tamu tidak dapat menambah peserta tanpa batas.
+export const MAX_ATTENDEES = 1000;
 export const eventInput = z
   .object({
     title: z.string().trim().min(3).max(120),
-    type: z.enum(types),
+    desc: z.string().trim().max(2000).default(""),
     date: z.string(),
     time: z.string(),
-    capacity: z.number().int().min(1).max(200),
   })
   .strict();
 export type EventInput = z.infer<typeof eventInput>;
@@ -20,10 +20,9 @@ const schema = new Schema<Event>(
   {
     id: { type: String, required: true },
     title: { type: String, required: true },
-    type: { type: String, enum: types, required: true },
+    desc: { type: String, default: "" },
     date: { type: String, required: true },
     time: { type: String, required: true },
-    capacity: { type: Number, required: true, min: 1, max: 200 },
     attendees: { type: [String], default: [] },
     createdBy: { type: String, required: true },
   },

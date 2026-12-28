@@ -298,25 +298,25 @@ test("satu pengunjung maksimal tiga pengajuan menunggu", async () => {
     [201, 201, 201, 429],
   );
 });
-test("agenda: Staff Management menerbitkan, tamu tidak, kapasitas dijaga", async () => {
+test("agenda: Staff Management menerbitkan, tamu tidak, pendaftaran tidak ganda", async () => {
   const boss = await login("boss"),
     staff = await login("staf"),
     guest = browser();
   const event = {
     title: "Pelatihan BLS",
-    type: "Pelatihan",
+    desc: "Bawa alat tulis.",
     date: day(5),
     time: "20:00",
-    capacity: 1,
   };
   assert.equal((await guest("POST", "/events", event)).status, 401);
   const { json } = await staff("POST", "/events", event);
-  const joins = await Promise.all(
-    [guest, browser()].map((b) => b("POST", `/events/${json.id}/join`)),
-  );
-  assert.deepEqual(joins.map((r) => r.status).sort(), [201, 409]);
+  const join = (b: typeof guest) => b("POST", `/events/${json.id}/join`);
+  assert.equal((await join(guest)).status, 201);
+  assert.equal((await join(guest)).status, 409);
+  assert.equal((await join(browser())).status, 201);
   const [listed] = (await boss("GET", "/events")).json;
-  assert.equal(listed.registeredCount, 1);
+  assert.equal(listed.registeredCount, 2);
+  assert.equal(listed.desc, event.desc);
   assert.equal(listed.registered, false);
   assert.equal("attendees" in listed || "createdBy" in listed, false);
 });
@@ -357,7 +357,7 @@ test("pengumuman: Direksi dan Staff Management menerbitkan, publik membaca terba
   const item = { title: "Pelatihan triase", content: "Pelatihan malam ini." };
   assert.equal((await guest("POST", "/announcements", item)).status, 401);
   assert.equal(
-    (await boss("POST", "/announcements", { ...item, content: "x" })).status,
+    (await boss("POST", "/announcements", { ...item, title: "x" })).status,
     400,
   );
   assert.equal((await staff("POST", "/announcements", item)).status, 201);
@@ -371,6 +371,12 @@ test("pengumuman: Direksi dan Staff Management menerbitkan, publik membaca terba
     json.map((a: { title: string }) => a.title),
     ["Terbaru", item.title],
   );
+  // Isi boleh dikosongkan.
+  const { id, content } = (
+    await staff("POST", "/announcements", { title: "Tanpa isi" })
+  ).json;
+  assert.equal(content, "");
+  assert.equal((await staff("DELETE", "/announcements/" + id)).status, 200);
   assert.equal("createdBy" in json[0], false);
 });
 test("pengelola mengubah dan menghapus materi, pengumuman, dan agenda", async () => {
@@ -378,10 +384,8 @@ test("pengelola mengubah dan menghapus materi, pengumuman, dan agenda", async ()
     guest = browser();
   const event = {
     title: "Simulasi UGD",
-    type: "Pelatihan",
     date: day(6),
     time: "20:00",
-    capacity: 5,
   };
   const cases = [
     [
@@ -399,7 +403,7 @@ test("pengelola mengubah dan menghapus materi, pengumuman, dan agenda", async ()
       { title: "Info uji", content: "Isi pengumuman uji." },
       { title: "Info baru", content: "Isi pengumuman baru." },
     ],
-    ["/events", event, { ...event, title: "Simulasi baru", capacity: 1 }],
+    ["/events", event, { ...event, title: "Simulasi baru" }],
   ] as const;
   for (const [path, before, after] of cases) {
     const { id } = (await staff("POST", path, before)).json;
@@ -439,9 +443,7 @@ test("modul bawaan dapat diubah dan dihapus beserta langkahnya", async () => {
     );
   assert.equal((await guest("PUT", url, data)).status, 401);
   assert.equal((await guest("DELETE", url)).status, 401);
-  // Tanpa langkah, isi materi tetap wajib.
   const { sections, ...empty } = data;
-  assert.equal((await staff("PUT", url, empty)).status, 400);
   const bad = [{ label: "", steps: [{ ...steps[0], image: "javascript:1" }] }];
   assert.equal(
     (await staff("PUT", url, { ...data, sections: bad })).status,
@@ -553,7 +555,8 @@ test("lampiran: pratinjau atau unduh sesuai jenis, dan nama aman", async () => {
   const text = (await upload(staff, "a.txt", "<script>1</script>")).json;
   assert.match((await headers(text.url)).get("content-type")!, /^text\/plain/);
   const material = { courseId: "sop", title: "Berlampiran", content: "" };
-  assert.equal((await staff("POST", "/materials", material)).status, 400);
+  // Isi materi boleh kosong walaupun tanpa langkah dan lampiran.
+  assert.equal((await staff("POST", "/materials", material)).status, 201);
   const made = await staff("POST", "/materials", { ...material, files: [pdf] });
   assert.equal(made.status, 201);
   const url = "/materials/" + made.json.id;
@@ -600,7 +603,6 @@ test("course: tambah, ubah, hapus, dan pemeriksaan materi", async () => {
   const material = {
     courseId: id,
     title: "Dosis obat",
-    content: "Isi materi dosis.",
   };
   assert.equal((await staff("POST", "/materials", material)).status, 201);
   assert.equal(
@@ -611,10 +613,9 @@ test("course: tambah, ubah, hapus, dan pemeriksaan materi", async () => {
   const edited = await staff("PUT", url, {
     ...data,
     title: "Apotek",
-    lessons: 3,
+    desc: "",
   });
-  assert.deepEqual([edited.json.title, edited.json.lessons], ["Apotek", 3]);
-  assert.equal("lessons" in (await staff("PUT", url, data)).json, false);
+  assert.deepEqual([edited.json.title, edited.json.desc], ["Apotek", ""]);
   // Course bawaan diubah lewat ID aslinya; ID asing tidak membuat course baru.
   assert.equal((await staff("PUT", "/courses/gp", data)).status, 200);
   assert.equal((await staff("PUT", "/courses/asing", data)).status, 404);
@@ -632,23 +633,24 @@ test("course: tambah, ubah, hapus, dan pemeriksaan materi", async () => {
   );
   assert.equal((await staff("POST", "/materials", material)).status, 400);
 });
-test("kapasitas agenda tidak boleh kurang dari jumlah peserta", async () => {
+test("agenda lama yang masih memiliki jenis dan kapasitas tetap dapat diubah", async () => {
+  const { default: mongoose } = await import("mongoose");
   const staff = await login("staf");
-  const event = {
-    title: "Ujian teori",
+  const event = { title: "Ujian teori", date: day(7), time: "20:00" };
+  await mongoose.connection.collection("events").insertOne({
+    ...event,
+    id: "lama",
     type: "Ujian bersama",
-    date: day(7),
-    time: "20:00",
-    capacity: 3,
-  };
-  const { id } = (await staff("POST", "/events", event)).json;
-  for (const b of [browser(), browser()])
-    assert.equal((await b("POST", `/events/${id}/join`)).status, 201);
+    capacity: 1,
+    attendees: ["guest:a"],
+    createdBy: "staf",
+  });
+  assert.equal((await browser()("POST", "/events/lama/join")).status, 201);
   const put = (data: object) =>
-    staff("PUT", "/events/" + id, { ...event, ...data });
-  assert.equal((await put({ capacity: 1 })).status, 409);
-  assert.equal((await put({ capacity: 2 })).status, 200);
-  assert.equal((await put({ capacity: 2, date: day(-1) })).status, 400);
+    staff("PUT", "/events/lama", { ...event, ...data });
+  assert.equal((await put({ desc: "Ruang 2" })).status, 200);
+  assert.equal((await put({ date: day(-1) })).status, 400);
+  assert.equal((await put({ capacity: 2 })).status, 400);
 });
 test("pengelola mengubah dan menghapus appointment", async () => {
   const boss = await login("boss"),

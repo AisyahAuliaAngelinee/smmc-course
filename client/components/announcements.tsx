@@ -3,8 +3,9 @@ import { useEffect, useState } from "react";
 import { ArrowRight, Plus } from "lucide-react";
 import { Dialog } from "./ui/dialog";
 import { Button } from "./ui/button";
-import ManageActions from "./manage-actions";
-import { api } from "@/lib/api";
+import CardTools from "./card-tools";
+import SelectionBar from "./selection-bar";
+import { api, deleteEach } from "@/lib/api";
 import { usePreferences } from "@/lib/preferences";
 type Announcement = {
   id: string;
@@ -12,6 +13,7 @@ type Announcement = {
   content: string;
   createdAt: string;
 };
+const OVERVIEW_LIMIT = 3;
 const DEMO_KEY = "smmc-announcements";
 async function load(demo: boolean): Promise<Announcement[]> {
   if (demo) return JSON.parse(localStorage.getItem(DEMO_KEY) || "[]");
@@ -22,9 +24,12 @@ async function load(demo: boolean): Promise<Announcement[]> {
 export default function Announcements({
   staff,
   demo,
+  overview = false,
 }: {
   staff: boolean;
   demo: boolean;
+  // Tampilan ringkas di dashboard: beberapa terbaru, sisanya dapat dibuka.
+  overview?: boolean;
 }) {
   const { tr, te, locale } = usePreferences();
   // null berarti masih dimuat.
@@ -32,6 +37,8 @@ export default function Announcements({
     [loadFailed, setLoadFailed] = useState(false),
     // "new" untuk pengumuman baru, atau pengumuman yang sedang diubah.
     [form, setForm] = useState<Announcement | "new" | null>(null),
+    [expanded, setExpanded] = useState(false),
+    [picked, setPicked] = useState<string[]>([]),
     [message, setMessage] = useState(""),
     [busy, setBusy] = useState(false);
   useEffect(() => {
@@ -75,23 +82,49 @@ export default function Announcements({
       setBusy(false);
     }
   }
-  async function remove(id: string) {
-    try {
-      if (!demo) await api("DELETE", "/announcements/" + id);
-      save((items || []).filter((a) => a.id !== id));
-      setMessage(tr("Pengumuman dihapus.", "Announcement deleted."));
-    } catch (e) {
-      setMessage(te((e as Error).message));
-    }
+  async function remove(ids: string[]) {
+    const { removed, error } = await deleteEach("/announcements", ids, demo);
+    save((items || []).filter((a) => !removed.includes(a.id)));
+    setPicked((all) => all.filter((id) => !removed.includes(id)));
+    setMessage(
+      error
+        ? te(error)
+        : removed.length > 1
+          ? tr(
+              `${removed.length} pengumuman dihapus.`,
+              `${removed.length} announcements deleted.`,
+            )
+          : tr("Pengumuman dihapus.", "Announcement deleted."),
+    );
   }
+  const list = items || [];
+  const shown = overview && !expanded ? list.slice(0, OVERVIEW_LIMIT) : list;
   const status = message && (
     <p role="status" className="info-box">
       {message}
     </p>
   );
+  // Dashboard tidak menampilkan bagian kosong.
+  if (overview && !list.length && !loadFailed && !message) return null;
   return (
-    <>
-      {staff && (
+    <section className={overview ? "overview-announcements" : undefined}>
+      {overview && (
+        <div className="section-heading">
+          <h2>{tr("Pengumuman", "Announcements")}</h2>
+          {list.length > OVERVIEW_LIMIT && (
+            <button
+              className="text-button"
+              aria-expanded={expanded}
+              onClick={() => setExpanded(!expanded)}
+            >
+              {expanded
+                ? tr("Tampilkan lebih sedikit", "Show fewer")
+                : `${tr("Lihat semua", "View all")} (${list.length})`}
+            </button>
+          )}
+        </div>
+      )}
+      {staff && !overview && (
         <Button
           onClick={() => {
             setMessage("");
@@ -110,17 +143,32 @@ export default function Announcements({
           )}
         </p>
       )}
+      {staff && (
+        <SelectionBar
+          items={shown}
+          noun={tr("pengumuman", "announcements")}
+          picked={picked}
+          onPick={setPicked}
+          onDelete={remove}
+        />
+      )}
       <div className="announcement-list">
-        {items?.map((a) => (
+        {shown.map((a) => (
           <article className="announcement" key={a.id}>
             {staff && (
-              <ManageActions
-                label={a.title}
+              <CardTools
+                title={a.title}
+                checked={picked.includes(a.id)}
+                onCheck={(v) =>
+                  setPicked((all) =>
+                    v ? [...all, a.id] : all.filter((id) => id !== a.id),
+                  )
+                }
                 onEdit={() => {
                   setMessage("");
                   setForm(a);
                 }}
-                onDelete={() => remove(a.id)}
+                onDelete={() => remove([a.id])}
               />
             )}
             <time dateTime={a.createdAt}>
@@ -132,11 +180,11 @@ export default function Announcements({
               WIB
             </time>
             <h2>{a.title}</h2>
-            <p>{a.content}</p>
+            {a.content && <p>{a.content}</p>}
           </article>
         ))}
       </div>
-      {items?.length === 0 && (
+      {items?.length === 0 && !overview && (
         <div className="empty">
           {tr("Belum ada pengumuman.", "No announcements yet.")}
         </div>
@@ -171,12 +219,10 @@ export default function Announcements({
             />
           </label>
           <label>
-            {tr("Isi pengumuman", "Announcement content")}
+            {tr("Isi pengumuman (opsional)", "Announcement content (optional)")}
             <textarea
               name="content"
               defaultValue={draft?.content}
-              required
-              minLength={10}
               maxLength={5000}
               rows={7}
             />
@@ -192,6 +238,6 @@ export default function Announcements({
           </button>
         </form>
       </Dialog>
-    </>
+    </section>
   );
 }

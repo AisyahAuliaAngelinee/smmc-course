@@ -28,7 +28,7 @@ export const materialInput = z
   .object({
     courseId: z.string().regex(/^[a-z0-9-]{1,80}$/),
     title: z.string().trim().min(3).max(120),
-    content: z.string().trim().max(20000),
+    content: z.string().trim().max(20000).default(""),
     link: z
       .url({ protocol: /^https?$/ })
       .max(500)
@@ -36,8 +36,7 @@ export const materialInput = z
     sections: z.array(sectionInput).min(1).max(4).optional(),
     files: z.array(fileInput).min(1).max(10).optional(),
   })
-  .strict()
-  .refine((m) => m.sections || m.files || m.content.length >= 10);
+  .strict();
 // Modul bawaan ada di kode client; database hanya menyimpan perubahannya.
 export const isBuiltin = (id: string) => /^builtin-[a-z0-9-]{1,120}$/.test(id);
 export type MaterialInput = z.infer<typeof materialInput>;

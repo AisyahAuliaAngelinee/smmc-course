@@ -1,5 +1,5 @@
 "use client";
-import * as D from "@radix-ui/react-dialog";
+import { Dialog as D } from "radix-ui";
 import { X } from "lucide-react";
 import { usePreferences } from "@/lib/preferences";
 export function Dialog({

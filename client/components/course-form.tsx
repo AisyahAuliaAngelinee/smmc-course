@@ -1,6 +1,9 @@
 "use client";
+import { useState } from "react";
 import { ArrowRight } from "lucide-react";
+import { Select } from "./ui/select";
 import type { Course } from "@/lib/courses";
+import { icons, type IconName } from "@/lib/icons";
 import { usePreferences } from "@/lib/preferences";
 export type CourseData = Omit<Course, "id">;
 const COLORS = [
@@ -9,8 +12,7 @@ const COLORS = [
   ["peach", { id: "Oranye", en: "Orange" }],
   ["lavender", { id: "Ungu", en: "Purple" }],
 ] as const;
-// Kuncinya sama dengan `icons` di components/portal.tsx.
-const ICONS = [
+const ICONS: [IconName, { id: string; en: string }][] = [
   ["book", { id: "Buku", en: "Book" }],
   ["stethoscope", { id: "Stetoskop", en: "Stethoscope" }],
   ["heart", { id: "Detak jantung", en: "Heartbeat" }],
@@ -21,7 +23,7 @@ const ICONS = [
   ["news", { id: "Berita", en: "News" }],
   ["price", { id: "Tagihan", en: "Receipt" }],
   ["organization", { id: "Struktur", en: "Structure" }],
-] as const;
+];
 export default function CourseForm({
   draft,
   busy,
@@ -33,16 +35,12 @@ export default function CourseForm({
   onSave: (data: CourseData) => void;
 }) {
   const { tr, tx } = usePreferences();
+  const [icon, setIcon] = useState((draft?.icon || "book") as IconName),
+    [color, setColor] = useState(draft?.color || "mint");
+  const Icon = icons[icon];
   function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    const { lessons, duration, ...f } = Object.fromEntries(
-      new FormData(e.currentTarget),
-    ) as Record<string, string>;
-    onSave({
-      ...f,
-      ...(lessons ? { lessons: Number(lessons) } : {}),
-      ...(duration.trim() ? { duration: duration.trim() } : {}),
-    } as CourseData);
+    onSave(Object.fromEntries(new FormData(e.currentTarget)) as CourseData);
   }
   return (
     <form onSubmit={submit}>
@@ -63,12 +61,10 @@ export default function CourseForm({
         />
       </label>
       <label>
-        {tr("Deskripsi", "Description")}
+        {tr("Deskripsi (opsional)", "Description (optional)")}
         <textarea
           name="desc"
           defaultValue={draft?.desc}
-          required
-          minLength={3}
           maxLength={300}
           rows={3}
         />
@@ -76,14 +72,17 @@ export default function CourseForm({
       <div className="form-grid">
         <label>
           {tr("Kelompok", "Group")}
-          <select name="group" defaultValue={draft?.group}>
-            <option value="levels">
-              {tr("Jenjang karier", "Career levels")}
-            </option>
-            <option value="topics">
-              {tr("Pengetahuan rumah sakit", "Hospital knowledge")}
-            </option>
-          </select>
+          <Select
+            name="group"
+            defaultValue={draft?.group}
+            options={[
+              { value: "levels", label: tr("Jenjang karier", "Career levels") },
+              {
+                value: "topics",
+                label: tr("Pengetahuan rumah sakit", "Hospital knowledge"),
+              },
+            ]}
+          />
         </label>
         <label>
           {tr("Label kategori", "Category label")}
@@ -96,46 +95,46 @@ export default function CourseForm({
             placeholder={tr("Contoh: Fondasi medis", "Example: Foundations")}
           />
         </label>
-        <label>
-          {tr("Ikon", "Icon")}
-          <select name="icon" defaultValue={draft?.icon}>
-            {ICONS.map(([key, name]) => (
-              <option key={key} value={key}>
-                {tx(name)}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          {tr("Warna", "Colour")}
-          <select name="color" defaultValue={draft?.color}>
-            {COLORS.map(([key, name]) => (
-              <option key={key} value={key}>
-                {tx(name)}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          {tr("Rencana jumlah materi (opsional)", "Planned lessons (optional)")}
-          <input
-            name="lessons"
-            type="number"
-            min={1}
-            max={200}
-            defaultValue={draft?.lessons}
-          />
-        </label>
-        <label>
-          {tr("Estimasi durasi (opsional)", "Estimated duration (optional)")}
-          <input
-            name="duration"
-            defaultValue={draft?.duration}
-            maxLength={40}
-            placeholder={tr("Contoh: 2 jam 40 menit", "Example: 2 h 40 min")}
-          />
-        </label>
       </div>
+      <fieldset className="picker">
+        <legend>{tr("Pilih ikon", "Choose an icon")}</legend>
+        {ICONS.map(([key, name]) => {
+          const Option = icons[key];
+          return (
+            <label key={key}>
+              <input
+                type="radio"
+                name="icon"
+                value={key}
+                checked={icon === key}
+                onChange={() => setIcon(key)}
+              />
+              <span className={"picker-preview " + (icon === key ? color : "")}>
+                <Option size={26} strokeWidth={1.5} />
+              </span>
+              {tx(name)}
+            </label>
+          );
+        })}
+      </fieldset>
+      <fieldset className="picker colors">
+        <legend>{tr("Pilih warna", "Choose a colour")}</legend>
+        {COLORS.map(([key, name]) => (
+          <label key={key}>
+            <input
+              type="radio"
+              name="color"
+              value={key}
+              checked={color === key}
+              onChange={() => setColor(key)}
+            />
+            <span className={"picker-preview " + key}>
+              <Icon size={26} strokeWidth={1.5} />
+            </span>
+            {tx(name)}
+          </label>
+        ))}
+      </fieldset>
       <button className="button" disabled={busy}>
         {busy
           ? tr("Menyimpan…", "Saving…")
