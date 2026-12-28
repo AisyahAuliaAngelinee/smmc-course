@@ -24,7 +24,7 @@ pnpm dev
 
 Buka http://localhost:3000. API berada di http://127.0.0.1:4000. File environment lokal sudah disediakan dengan konfigurasi nonsecret; isi nilai kosong melalui editor lokal. Jangan kirim secret dalam chat atau commit.
 
-Mode demo client menggunakan data simulasi, menyimpan appointment/progress/canvas pada browser, dan tidak mengirim pesan Discord. Atur NEXT_PUBLIC_DEMO_MODE=false untuk integrasi nyata. Jangan aktifkan demo pada deployment produksi.
+Mode demo client menggunakan data simulasi, menyimpan appointment/materi/agenda/pengumuman/canvas pada browser, dan tidak mengirim pesan Discord. Atur NEXT_PUBLIC_DEMO_MODE=false untuk integrasi nyata. Jangan aktifkan demo pada deployment produksi.
 
 ## Environment
 
@@ -85,7 +85,7 @@ Teks antarmuka ditulis berpasangan, `tr("Indonesia", "English")`, dari `usePrefe
 
 client/app, client/components, client/lib, client/public/assets; server/src; docs/sprints; scripts; assets.
 
-Server memakai pola MVC dengan satu folder per fitur (auth, appointments, events, materials, contact):
+Server memakai pola MVC dengan satu folder per fitur (auth, announcements, appointments, events, materials, contact):
 
 - Model (`*.model.ts`): skema Mongoose, index, dan validasi input Zod.
 - View: client Next.js; server hanya mengirim JSON.
@@ -112,4 +112,4 @@ Identitas font referensi tidak diketahui; digunakan padanan Manrope/DM Sans. Sel
 
 ## Status environment pengerjaan
 
-Dependency client dan server terpasang dengan pnpm (pnpm-lock.yaml per folder). Typecheck client, typecheck server, dan 12 pengujian (kebijakan dan API) lulus. Preview localhost di browser, login Discord nyata, koneksi MongoDB Atlas, dan aset Human Atlas 3D belum diverifikasi. Buka portal melalui http://localhost:3000, bukan 127.0.0.1, agar sesuai dengan CLIENT_ORIGIN dan redirect URI Discord. File .env lokal tidak diunggah ke GitHub.
+Dependency client dan server terpasang dengan pnpm (pnpm-lock.yaml per folder). Typecheck client, typecheck server, dan 16 pengujian (kebijakan dan API) lulus. Preview localhost di browser, login Discord nyata, koneksi MongoDB Atlas, dan aset Human Atlas 3D belum diverifikasi. Buka portal melalui http://localhost:3000, bukan 127.0.0.1, agar sesuai dengan CLIENT_ORIGIN dan redirect URI Discord. File .env lokal tidak diunggah ke GitHub.
