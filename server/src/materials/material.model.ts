@@ -28,6 +28,13 @@ const sectionInput = z
     steps: z.array(stepInput).min(1).max(30),
   })
   .strict();
+const fileInput = z
+  .object({
+    name: z.string().trim().min(1).max(200),
+    url: z.string().regex(/^\/api\/files\/[\w-]{1,60}$/),
+    size: z.number().int().min(1),
+  })
+  .strict();
 export const materialInput = z
   .object({
     courseId: z.enum(courseIds),
@@ -38,9 +45,10 @@ export const materialInput = z
       .max(500)
       .optional(),
     sections: z.array(sectionInput).min(1).max(4).optional(),
+    files: z.array(fileInput).min(1).max(10).optional(),
   })
   .strict()
-  .refine((m) => m.sections || m.content.length >= 10);
+  .refine((m) => m.sections || m.files || m.content.length >= 10);
 // Modul bawaan ada di kode client; database hanya menyimpan perubahannya.
 export const isBuiltin = (id: string) => /^builtin-[a-z0-9-]{1,120}$/.test(id);
 export type MaterialInput = z.infer<typeof materialInput>;
@@ -77,6 +85,12 @@ const schema = new Schema<Material>(
     content: { type: String, default: "" },
     link: String,
     sections: { type: [section], default: undefined },
+    files: {
+      type: [
+        new Schema({ name: String, url: String, size: Number }, { _id: false }),
+      ],
+      default: undefined,
+    },
     en: Schema.Types.Mixed,
     hidden: Boolean,
     createdAt: { type: Date, required: true },

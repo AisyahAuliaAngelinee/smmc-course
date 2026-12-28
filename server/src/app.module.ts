@@ -8,7 +8,7 @@ import { clientOrigin } from "./config.js";
 import { ContactModule } from "./contact/contact.module.js";
 import { DatabaseModule } from "./database/database.module.js";
 import { EventsModule } from "./events/events.module.js";
-import { MAX_IMAGE_BYTES } from "./images/image.model.js";
+import { MAX_FILE_BYTES, MAX_IMAGE_BYTES } from "./images/image.model.js";
 import { ImagesModule } from "./images/images.module.js";
 import { HealthController } from "./health.controller.js";
 import { MaterialsModule } from "./materials/materials.module.js";
@@ -38,9 +38,13 @@ export function secure(app: INestApplication) {
       return res.status(403).json({ message: "Origin tidak diizinkan" });
     next();
   });
-  // Unggahan gambar dikirim sebagai file mentah, bukan JSON.
+  // Unggahan dikirim sebagai file mentah, bukan JSON.
   (app as NestExpressApplication).useBodyParser("raw", {
     type: ["image/*"],
     limit: MAX_IMAGE_BYTES,
+  });
+  (app as NestExpressApplication).useBodyParser("raw", {
+    type: "application/octet-stream",
+    limit: MAX_FILE_BYTES,
   });
 }

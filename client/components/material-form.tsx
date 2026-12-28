@@ -1,20 +1,29 @@
 "use client";
 import { useState } from "react";
-import { ArrowRight, ArrowUp, Plus, Trash2 } from "lucide-react";
-import { courses, type MaterialStep, type Section } from "@/lib/content";
+import { ArrowRight, ArrowUp, ChevronDown, Plus, Trash2 } from "lucide-react";
+import {
+  courses,
+  type MaterialFile,
+  type MaterialStep,
+  type Section,
+} from "@/lib/content";
 import { sharedCourses, type Module } from "@/lib/modules";
+import FileInput from "./file-input";
 import ImageInput from "./image-input";
 import { usePreferences } from "@/lib/preferences";
 const MAX_SECTIONS = 4,
   MAX_STEPS = 30;
 const emptyStep = (): MaterialStep => ({ title: "", text: "" });
-const emptySection = (): Section => ({ label: "", steps: [emptyStep()] });
+// Tab yang dilipat hanya menyembunyikan isinya di form ini.
+type DraftSection = Section & { closed?: boolean };
+const emptySection = (): DraftSection => ({ label: "", steps: [emptyStep()] });
 export type MaterialData = {
   courseId: string;
   title: string;
   content: string;
   link?: string;
   sections?: Section[];
+  files?: MaterialFile[];
 };
 export default function MaterialForm({
   courseId,
@@ -29,12 +38,18 @@ export default function MaterialForm({
   onSave: (data: MaterialData) => void;
 }) {
   const { tr, tx } = usePreferences();
-  const [sections, setSections] = useState<Section[]>(draft?.sections || []);
+  const [sections, setSections] = useState<DraftSection[]>(
+    // Hanya tab pertama yang terbuka agar form panjang mudah dibaca.
+    (draft?.sections || []).map((s, i) => ({ ...s, closed: i > 0 })),
+  );
+  const [files, setFiles] = useState<MaterialFile[]>(draft?.files || []);
   // Selama mengunggah, urutan langkah dikunci agar gambar tidak masuk ke langkah lain.
   const [uploads, setUploads] = useState(0);
   const uploading = uploads > 0;
+  // Isi teks boleh kosong bila ada langkah atau file.
+  const optional = sections.length > 0 || files.length > 0;
   const shared = draft ? sharedCourses(draft) : [];
-  const updateSection = (index: number, change: Partial<Section>) =>
+  const updateSection = (index: number, change: Partial<DraftSection>) =>
     setSections((all) =>
       all.map((s, i) => (i === index ? { ...s, ...change } : s)),
     );
@@ -63,6 +78,15 @@ export default function MaterialForm({
     [steps[index - 1], steps[index]] = [steps[index], steps[index - 1]];
     updateSection(s, { steps });
   }
+  // Browser tidak bisa menyorot isian wajib yang tersembunyi, jadi tabnya dibuka dulu.
+  function reveal(e: React.FormEvent<HTMLFormElement>) {
+    const field = e.target as HTMLInputElement;
+    const index = field.closest<HTMLElement>("[data-section]")?.dataset.section;
+    if (!index || !sections[Number(index)]?.closed) return;
+    e.preventDefault();
+    updateSection(Number(index), { closed: false });
+    setTimeout(() => field.reportValidity());
+  }
   function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const f = Object.fromEntries(new FormData(e.currentTarget)) as Record<
@@ -86,10 +110,17 @@ export default function MaterialForm({
             })),
           }
         : {}),
+      ...(files.length ? { files } : {}),
     });
   }
   return (
-    <form onSubmit={submit}>
+    <form
+      onSubmit={submit}
+      onInvalidCapture={reveal}
+      // File yang meleset dari kotak unggah tidak boleh membuka halaman lain.
+      onDragOver={(e) => e.preventDefault()}
+      onDrop={(e) => e.preventDefault()}
+    >
       <p className="modal-intro">
         {tr(
           "Materi yang diterbitkan dapat langsung dibaca oleh semua pengunjung.",
@@ -134,14 +165,14 @@ export default function MaterialForm({
         />
       </label>
       <label>
-        {sections.length
+        {optional
           ? tr("Isi atau catatan (opsional)", "Content or notes (optional)")
           : tr("Isi materi", "Material content")}
         <textarea
           name="content"
           defaultValue={draft?.content}
-          required={!sections.length}
-          minLength={sections.length ? undefined : 10}
+          required={!optional}
+          minLength={optional ? undefined : 10}
           maxLength={20000}
           rows={6}
         />
@@ -158,100 +189,117 @@ export default function MaterialForm({
         />
       </label>
       {sections.map((section, s) => (
-        <fieldset className="section-editor" key={s}>
+        <fieldset className="section-editor" key={s} data-section={s}>
           <legend>
-            {sections.length > 1
-              ? `Tab ${s + 1}`
-              : tr("Langkah-langkah", "Steps")}
+            <button
+              type="button"
+              className="section-toggle"
+              aria-expanded={!section.closed}
+              onClick={() => updateSection(s, { closed: !section.closed })}
+            >
+              <ChevronDown size={15} />
+              {sections.length > 1
+                ? `Tab ${s + 1}${section.label ? ": " + section.label : ""}`
+                : tr("Langkah-langkah", "Steps")}
+              <small>
+                {section.steps.length} {tr("langkah", "steps")}
+              </small>
+            </button>
           </legend>
-          {sections.length > 1 && (
-            <label>
-              {tr("Nama tab", "Tab name")}
-              <input
-                value={section.label}
-                onChange={(e) => updateSection(s, { label: e.target.value })}
-                required
-                maxLength={60}
-              />
-            </label>
-          )}
-          {section.steps.map((step, i) => (
-            <div className="step-editor" key={i}>
-              <div className="step-editor-head">
-                <strong>
-                  {tr("Langkah", "Step")} {i + 1}
-                </strong>
-                <div className="inline-actions">
-                  {i > 0 && (
+          <div hidden={section.closed}>
+            {sections.length > 1 && (
+              <label>
+                {tr("Nama tab", "Tab name")}
+                <input
+                  value={section.label}
+                  onChange={(e) => updateSection(s, { label: e.target.value })}
+                  required
+                  maxLength={60}
+                />
+              </label>
+            )}
+            {section.steps.map((step, i) => (
+              <div className="step-editor" key={i}>
+                <div className="step-editor-head">
+                  <strong>
+                    {tr("Langkah", "Step")} {i + 1}
+                  </strong>
+                  <div className="inline-actions">
+                    {i > 0 && (
+                      <button
+                        type="button"
+                        disabled={uploading}
+                        aria-label={`${tr("Naikkan langkah", "Move up step")} ${i + 1}`}
+                        onClick={() => moveUp(s, i)}
+                      >
+                        <ArrowUp size={13} />
+                      </button>
+                    )}
                     <button
                       type="button"
+                      className="danger"
                       disabled={uploading}
-                      aria-label={`${tr("Naikkan langkah", "Move up step")} ${i + 1}`}
-                      onClick={() => moveUp(s, i)}
+                      aria-label={`${tr("Hapus langkah", "Delete step")} ${i + 1}`}
+                      onClick={() => removeStep(s, i)}
                     >
-                      <ArrowUp size={13} />
+                      <Trash2 size={13} />
                     </button>
-                  )}
-                  <button
-                    type="button"
-                    className="danger"
-                    disabled={uploading}
-                    aria-label={`${tr("Hapus langkah", "Delete step")} ${i + 1}`}
-                    onClick={() => removeStep(s, i)}
-                  >
-                    <Trash2 size={13} />
-                  </button>
+                  </div>
                 </div>
+                <label>
+                  {tr("Judul langkah", "Step title")}
+                  <input
+                    value={step.title}
+                    onChange={(e) =>
+                      updateStep(s, i, { title: e.target.value })
+                    }
+                    required
+                    maxLength={120}
+                  />
+                </label>
+                <label>
+                  {tr("Penjelasan", "Explanation")}
+                  <textarea
+                    value={step.text}
+                    onChange={(e) => updateStep(s, i, { text: e.target.value })}
+                    maxLength={2000}
+                    rows={2}
+                  />
+                </label>
+                <ImageInput
+                  label={`${i + 1}`}
+                  value={step.image || ""}
+                  onChange={(image) => updateStep(s, i, { image })}
+                  onUploading={(active) =>
+                    setUploads((n) => n + (active ? 1 : -1))
+                  }
+                />
               </div>
-              <label>
-                {tr("Judul langkah", "Step title")}
-                <input
-                  value={step.title}
-                  onChange={(e) => updateStep(s, i, { title: e.target.value })}
-                  required
-                  maxLength={120}
-                />
-              </label>
-              <label>
-                {tr("Penjelasan", "Explanation")}
-                <textarea
-                  value={step.text}
-                  onChange={(e) => updateStep(s, i, { text: e.target.value })}
-                  maxLength={2000}
-                  rows={2}
-                />
-              </label>
-              <ImageInput
-                label={`${i + 1}`}
-                value={step.image || ""}
-                onChange={(image) => updateStep(s, i, { image })}
-                onUploading={(active) =>
-                  setUploads((n) => n + (active ? 1 : -1))
-                }
-              />
+            ))}
+            <div className="inline-actions">
+              {section.steps.length < MAX_STEPS && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    updateSection(s, { steps: [...section.steps, emptyStep()] })
+                  }
+                >
+                  <Plus size={13} /> {tr("Tambah langkah", "Add step")}
+                </button>
+              )}
+              {sections.length > 1 && (
+                <button
+                  type="button"
+                  className="danger"
+                  disabled={uploading}
+                  onClick={() =>
+                    setSections(sections.filter((_, i) => i !== s))
+                  }
+                >
+                  <Trash2 size={13} /> {tr("Hapus tab", "Delete tab")}
+                </button>
+              )}
             </div>
-          ))}
-          <div className="inline-actions">
-            {section.steps.length < MAX_STEPS && (
-              <button
-                type="button"
-                onClick={() =>
-                  updateSection(s, { steps: [...section.steps, emptyStep()] })
-                }
-              >
-                <Plus size={13} /> {tr("Tambah langkah", "Add step")}
-              </button>
-            )}
-            {sections.length > 1 && (
-              <button
-                type="button"
-                className="danger"
-                disabled={uploading}
-                onClick={() => setSections(sections.filter((_, i) => i !== s))}
-              >
-                <Trash2 size={13} /> {tr("Hapus tab", "Delete tab")}
-              </button>
-            )}
           </div>
         </fieldset>
       ))}
@@ -268,11 +316,17 @@ export default function MaterialForm({
           </button>
         </div>
       )}
+      <FileInput
+        files={files}
+        onAdd={(file) => setFiles((all) => [...all, file])}
+        onRemove={(url) => setFiles((all) => all.filter((f) => f.url !== url))}
+        onUploading={(active) => setUploads((n) => n + (active ? 1 : -1))}
+      />
       <button className="button" disabled={busy || uploading}>
         {busy
           ? tr("Menyimpan…", "Saving…")
           : uploading
-            ? tr("Menunggu gambar…", "Waiting for images…")
+            ? tr("Menunggu unggahan…", "Waiting for uploads…")
             : draft
               ? tr("Simpan perubahan", "Save changes")
               : tr("Terbitkan materi", "Publish material")}

@@ -1,9 +1,10 @@
 "use client";
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { ImagePlus, X } from "lucide-react";
 import { api } from "@/lib/api";
 import { demo } from "@/lib/demo";
 import { usePreferences } from "@/lib/preferences";
+import DropZone from "./drop-zone";
 const TYPES = ["image/png", "image/jpeg", "image/webp", "image/gif"];
 const MAX_SIDE = 1600,
   MAX_BYTES = 2 * 1024 * 1024,
@@ -52,9 +53,7 @@ export default function ImageInput({
   onUploading: (active: boolean) => void;
 }) {
   const { tr, te } = usePreferences();
-  const file = useRef<HTMLInputElement>(null);
-  const [dragging, setDragging] = useState(false),
-    [uploading, setUploading] = useState(false),
+  const [uploading, setUploading] = useState(false),
     [error, setError] = useState(""),
     // Alamat yang gagal dimuat, agar pratinjau dicoba lagi setelah tautan diganti.
     [broken, setBroken] = useState("");
@@ -126,26 +125,10 @@ export default function ImageInput({
           </button>
         </div>
       )}
-      <button
-        type="button"
-        className={dragging ? "drop-zone dragging" : "drop-zone"}
-        aria-label={`${tr("Unggah gambar", "Upload image")} ${label}`}
-        disabled={uploading}
-        onClick={() => file.current?.click()}
-        onDragOver={(e) => {
-          e.preventDefault();
-          setDragging(true);
-        }}
-        onDragLeave={() => setDragging(false)}
-        onDrop={(e) => {
-          e.preventDefault();
-          setDragging(false);
-          upload(e.dataTransfer.files[0]);
-        }}
-      >
-        <ImagePlus size={20} />
-        <span>
-          {uploading
+      <DropZone
+        label={`${tr("Unggah gambar", "Upload image")} ${label}`}
+        text={
+          uploading
             ? tr("Mengunggah…", "Uploading…")
             : showPreview
               ? tr(
@@ -155,19 +138,12 @@ export default function ImageInput({
               : tr(
                   "Tarik gambar ke sini atau klik untuk memilih",
                   "Drop an image here or click to choose",
-                )}
-        </span>
-      </button>
-      <input
-        ref={file}
-        type="file"
-        hidden
+                )
+        }
+        icon={<ImagePlus size={20} />}
         accept={TYPES.join(",")}
-        onChange={(e) => {
-          upload(e.target.files?.[0]);
-          // Agar file yang sama dapat dipilih lagi.
-          e.target.value = "";
-        }}
+        disabled={uploading}
+        onFiles={([file]) => upload(file)}
       />
       {error && (
         <p role="alert" className="image-error">

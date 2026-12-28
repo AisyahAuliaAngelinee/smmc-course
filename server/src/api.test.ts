@@ -515,6 +515,66 @@ test("gambar: hanya pengelola mengunggah, jenis dan ukuran diperiksa", async () 
   assert.equal((await fetch(base + json.url)).status, 200);
   assert.equal((await fetch(base + unused)).status, 404);
 });
+test("lampiran: pratinjau atau unduh sesuai jenis, dan nama aman", async () => {
+  const { default: mongoose } = await import("mongoose");
+  const staff = await login("staf");
+  const upload = (b: typeof staff, name: string, body: string | Buffer) =>
+    b(
+      "POST",
+      "/files?name=" + encodeURIComponent(name),
+      Buffer.from(body),
+      ORIGIN,
+      "application/octet-stream",
+    );
+  assert.equal((await upload(browser(), "a.pdf", "%PDF-1.4")).status, 401);
+  for (const name of ["a.html", "a.svg", "a.exe", "a"])
+    assert.equal((await upload(staff, name, "isi")).status, 400);
+  assert.equal((await upload(staff, "a.zip", "")).status, 400);
+  assert.equal(
+    (await upload(staff, "a.zip", Buffer.alloc(4 * 1024 * 1024 + 1))).status,
+    413,
+  );
+  const pdf = (await upload(staff, 'SOP "baru" é.pdf', "%PDF-1.4 isi")).json;
+  assert.equal(pdf.name, 'SOP "baru" é.pdf');
+  assert.equal(pdf.size, 12);
+  const headers = async (url: string) => (await fetch(base + url)).headers;
+  const shown = await headers(pdf.url);
+  assert.equal(shown.get("content-type"), "application/pdf");
+  assert.equal(
+    shown.get("content-disposition"),
+    "inline; filename*=UTF-8''SOP%20%22baru%22%20%C3%A9.pdf",
+  );
+  // HTML yang menyamar tidak pernah dijalankan browser.
+  const fake = (await upload(staff, "a.docx", "<script>1</script>")).json;
+  assert.match(
+    (await headers(fake.url)).get("content-disposition")!,
+    /^attach/,
+  );
+  const text = (await upload(staff, "a.txt", "<script>1</script>")).json;
+  assert.match((await headers(text.url)).get("content-type")!, /^text\/plain/);
+  const material = { courseId: "sop", title: "Berlampiran", content: "" };
+  assert.equal((await staff("POST", "/materials", material)).status, 400);
+  const made = await staff("POST", "/materials", { ...material, files: [pdf] });
+  assert.equal(made.status, 201);
+  const url = "/materials/" + made.json.id;
+  const evil = [{ ...pdf, url: "https://evil.test/x" }];
+  assert.equal(
+    (await staff("PUT", url, { ...material, files: evil })).status,
+    400,
+  );
+  // Lampiran yang dipakai dipertahankan, sisanya dibuang.
+  await mongoose.connection
+    .collection("images")
+    .updateMany({}, { $set: { createdAt: new Date(0) } });
+  await upload(staff, "b.txt", "isi");
+  assert.equal((await fetch(base + pdf.url)).status, 200);
+  assert.equal((await fetch(base + fake.url)).status, 404);
+  const saved = await staff("PUT", url, {
+    ...material,
+    content: "Tanpa lampiran.",
+  });
+  assert.equal("files" in saved.json, false);
+});
 test("kapasitas agenda tidak boleh kurang dari jumlah peserta", async () => {
   const staff = await login("staf");
   const event = {

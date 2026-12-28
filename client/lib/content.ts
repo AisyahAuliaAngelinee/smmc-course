@@ -503,6 +503,7 @@ export type Appointment = {
 export type MaterialStep = { title: string; text: string; image?: string };
 // Satu bagian berisi langkah berurutan; beberapa bagian tampil sebagai tab.
 export type Section = { label: string; steps: MaterialStep[] };
+export type MaterialFile = { name: string; url: string; size: number };
 export type Material = {
   id: string;
   courseId: string;
@@ -510,6 +511,7 @@ export type Material = {
   content: string;
   link?: string;
   sections?: Section[];
+  files?: MaterialFile[];
   // Terjemahan Inggris modul bawaan; hilang setelah pengelola mengubah isinya.
   en?: { title: string; content: string; sections: Section[] };
   // Modul bawaan yang dihapus pengelola.
@@ -578,6 +580,7 @@ export const serverMessages: Record<string, string> = {
   "Login Discord dibatalkan": "Discord login was cancelled",
   "Login Discord gagal. Coba lagi beberapa saat lagi.":
     "Discord login failed. Try again in a moment.",
+  "Maksimal 10 file per materi.": "Up to 10 files per material.",
   "Masuk sebagai Diklat untuk melanjutkan.": "Log in as Diklat to continue.",
   "MongoDB belum dikonfigurasi": "MongoDB is not configured",
   "OAuth kedaluwarsa": "The login session has expired",
@@ -591,6 +594,7 @@ export const serverMessages: Record<string, string> = {
     "Choose a full hour on a future date.",
   "Kamu tidak dapat mengubah appointment ini.":
     "You cannot change this appointment.",
+  "Jenis file tidak didukung.": "This file type is not supported.",
   "Kamu masih punya 3 pengajuan yang menunggu keputusan.":
     "You still have 3 requests awaiting a decision.",
   "Pengajuan tamu sedang penuh. Coba lagi nanti.":
@@ -599,6 +603,9 @@ export const serverMessages: Record<string, string> = {
     "This mentor slot is already booked. Choose another time.",
   "Sudah terdaftar atau kapasitas penuh":
     "Already registered, or the event is full",
+  "Ukuran file melebihi batas 4 MB.": "The file exceeds the 4 MB limit.",
+  "Unggah file tidak tersedia pada mode demo.":
+    "File upload is not available in demo mode.",
   "Ukuran gambar terlalu besar.": "The image is too large.",
   "Tunggu sebelum mengirim kembali.": "Please wait before sending again.",
 };

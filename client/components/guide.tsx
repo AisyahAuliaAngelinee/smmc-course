@@ -1,6 +1,13 @@
 "use client";
 import { useState } from "react";
-import { ExternalLink, ImageIcon } from "lucide-react";
+import {
+  ChevronDown,
+  Download,
+  ExternalLink,
+  ImageIcon,
+  Paperclip,
+} from "lucide-react";
+import { fileSize } from "./file-input";
 import { hasContent, type Module } from "@/lib/modules";
 import { usePreferences } from "@/lib/preferences";
 // Kata "Expired" ditandai merah agar kartu kedaluwarsa mudah dikenali.
@@ -16,8 +23,9 @@ const highlightExpired = (text: string) =>
   );
 export default function Guide({ module }: { module: Module }) {
   const { tr } = usePreferences();
-  const [tab, setTab] = useState(0);
-  const { sections, content, link, guide } = module;
+  const [tab, setTab] = useState(0),
+    [closed, setClosed] = useState(false);
+  const { sections, content, link, guide, files = [] } = module;
   const steps = (sections[tab] || sections[0])?.steps || [];
   return (
     <>
@@ -41,13 +49,23 @@ export default function Guide({ module }: { module: Module }) {
       {sections.length > 1 && (
         <div className="guide-tabs">
           {sections.map((s, i) => (
-            <button key={i} aria-pressed={i === tab} onClick={() => setTab(i)}>
+            <button
+              key={i}
+              aria-pressed={i === tab}
+              aria-expanded={i === tab && !closed}
+              // Klik tab yang sedang aktif untuk melipat atau membukanya.
+              onClick={() => {
+                setClosed(i === tab && !closed);
+                setTab(i);
+              }}
+            >
               {s.label || `${tr("Bagian", "Part")} ${i + 1}`}
+              <ChevronDown size={15} />
             </button>
           ))}
         </div>
       )}
-      {steps.length > 0 && (
+      {steps.length > 0 && !closed && (
         <div className="steps">
           {steps.map(({ title, text, image }, i) => (
             <div className="step" key={tab + "-" + i}>
@@ -77,10 +95,36 @@ export default function Guide({ module }: { module: Module }) {
         </div>
       )}
       {guide && content && <div className="info-box">{content}</div>}
-      {link && (
-        <a className="button" href={link} target="_blank" rel="noreferrer">
-          {tr("Buka lampiran", "Open attachment")} <ExternalLink size={16} />
-        </a>
+      {(link || files.length > 0) && (
+        <section className="attachments">
+          <h4>{tr("Lampiran", "Attachments")}</h4>
+          <ul className="file-list">
+            {link && (
+              <li>
+                <ExternalLink size={15} />
+                <a href={link} target="_blank" rel="noreferrer">
+                  {link}
+                </a>
+              </li>
+            )}
+            {files.map((f) => (
+              <li key={f.url}>
+                <Paperclip size={15} />
+                <a href={f.url} target="_blank" rel="noopener">
+                  {f.name}
+                </a>
+                <small>{fileSize(f.size)}</small>
+                <a
+                  href={f.url}
+                  download={f.name}
+                  aria-label={`${tr("Unduh", "Download")} ${f.name}`}
+                >
+                  <Download size={15} />
+                </a>
+              </li>
+            ))}
+          </ul>
+        </section>
       )}
     </>
   );

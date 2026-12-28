@@ -14,7 +14,8 @@ export type Module = Material & {
 };
 type Translate = (text: Text) => string;
 export const isBuiltin = (id: string) => id.startsWith("builtin-");
-export const hasContent = (m: Module) => !!m.content || m.sections.length > 0;
+export const hasContent = (m: Module) =>
+  !!m.content || m.sections.length > 0 || !!m.link || !!m.files?.length;
 const slug = (text: string) =>
   text
     .toLowerCase()

@@ -1112,6 +1112,10 @@ td small {
   margin-bottom: 24px;
 }
 .guide-tabs button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
   flex: 1;
   padding: 11px;
   background: none;
@@ -1257,6 +1261,63 @@ td small {
 .drop-zone.dragging {
   border-color: var(--green);
   color: var(--green);
+}
+.section-toggle {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  padding: 2px 0;
+  font-weight: 700;
+}
+.section-toggle small {
+  color: var(--muted);
+  font-weight: 500;
+}
+:is(.section-toggle, .guide-tabs button) svg {
+  transition: transform 0.2s;
+}
+:is(.section-toggle, .guide-tabs button)[aria-expanded="false"] svg {
+  transform: rotate(-90deg);
+}
+.section-editor:has(> [hidden]) {
+  padding-block: 4px;
+}
+.attachments {
+  margin-top: 24px;
+}
+.attachments h4 {
+  font-size: 13px;
+  margin-bottom: 8px;
+}
+.file-list {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 12px;
+}
+.file-list li {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 7px 0;
+  font-size: 12px;
+}
+.file-list svg {
+  flex-shrink: 0;
+}
+.file-list a {
+  color: var(--green);
+  text-decoration: underline;
+  overflow-wrap: anywhere;
+}
+[data-theme="dark"] .file-list a {
+  color: #6fcbb0;
+}
+.file-list small {
+  color: var(--muted);
+  white-space: nowrap;
 }
 .section-add {
   margin-bottom: 22px;

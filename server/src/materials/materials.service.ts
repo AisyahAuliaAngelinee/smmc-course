@@ -37,6 +37,7 @@ export class MaterialsService {
             en: 1,
             ...(data.link ? {} : { link: 1 }),
             ...(data.sections ? {} : { sections: 1 }),
+            ...(data.files ? {} : { files: 1 }),
           },
           $setOnInsert: { createdAt: new Date(), createdBy: actor.userId },
         },

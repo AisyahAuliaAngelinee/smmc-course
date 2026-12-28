@@ -27,11 +27,11 @@ Setiap halaman memiliki alamat sendiri (misalnya `/course/trainee`), sehingga re
 
 Diakses melalui Mongoose; skema tiap koleksi berada di `server/src/**/*.model.ts`.
 
-materials (materi Diklat beserta tab dan langkah bergambar; modul bawaan disimpan dengan ID builtin-* beserta terjemahan Inggris di kolom en, yang dihapus ditandai hidden), images (gambar langkah, maksimal 2 MB, diperkecil di browser; yang tidak dipakai dibuang setelah satu hari), announcements (pengumuman Diklat), events (kapasitas dan peserta, pendaftaran atomik), sessions (TTL 8 jam), oauth (TTL 10 menit), limits (TTL), appointments (unique partial index pada slot active). Session cookie HttpOnly, SameSite=Lax, Secure production; pemeriksaan Origin pada mutasi. OAuth state sekali pakai. Token bot/secret hanya di backend; access token Discord disimpan terenkripsi dengan kunci dari cookie sesi.
+materials (materi Diklat beserta tab dan langkah bergambar; modul bawaan disimpan dengan ID builtin-* beserta terjemahan Inggris di kolom en, yang dihapus ditandai hidden), images (gambar langkah maksimal 2 MB, diperkecil di browser, dan file lampiran maksimal 4 MB, 10 per materi; yang tidak dipakai dibuang setelah satu hari), announcements (pengumuman Diklat), events (kapasitas dan peserta, pendaftaran atomik), sessions (TTL 8 jam), oauth (TTL 10 menit), limits (TTL), appointments (unique partial index pada slot active). Session cookie HttpOnly, SameSite=Lax, Secure production; pemeriksaan Origin pada mutasi. OAuth state sekali pakai. Token bot/secret hanya di backend; access token Discord disimpan terenkripsi dengan kunci dari cookie sesi.
 
 ## API
 
-GET /api/health; GET /api/auth/discord; GET /api/auth/callback; GET /api/me; POST /api/logout; GET/POST /api/appointments; PATCH/PUT/DELETE /api/appointments/:id; POST /api/contact; GET/POST /api/materials; PUT/DELETE /api/materials/:id; POST /api/images; GET /api/images/:id; GET/POST /api/announcements; PUT/DELETE /api/announcements/:id; GET/POST /api/events; PUT/DELETE /api/events/:id; POST /api/events/:id/join.
+GET /api/health; GET /api/auth/discord; GET /api/auth/callback; GET /api/me; POST /api/logout; GET/POST /api/appointments; PATCH/PUT/DELETE /api/appointments/:id; POST /api/contact; GET/POST /api/materials; PUT/DELETE /api/materials/:id; POST /api/images; GET /api/images/:id; POST /api/files; GET /api/files/:id; GET/POST /api/announcements; PUT/DELETE /api/announcements/:id; GET/POST /api/events; PUT/DELETE /api/events/:id; POST /api/events/:id/join.
 
 ## Deployment
 
@@ -39,4 +39,4 @@ Dua Vercel projects, root client dan server. Proxy Next /api menuju backend. Mon
 
 ## Batas versi awal
 
-Daftar course belum dapat diubah dari portal, dan modul bawaan yang dihapus belum dapat dipulihkan dari portal. Belum ada upload lampiran selain gambar, penilaian ujian, notifikasi kalender, roster mentor individual, atau katalog seragam aktual. Memerlukan materi dan aturan resmi Diklat. Alur surat/kartu adalah SOP simulasi RP, bukan protokol klinis.
+Daftar course belum dapat diubah dari portal, dan modul bawaan yang dihapus belum dapat dipulihkan dari portal. Belum ada penilaian ujian, notifikasi kalender, roster mentor individual, atau katalog seragam aktual. Memerlukan materi dan aturan resmi Diklat. Alur surat/kartu adalah SOP simulasi RP, bukan protokol klinis.
