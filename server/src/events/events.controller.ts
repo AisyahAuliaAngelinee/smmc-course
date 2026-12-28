@@ -1,0 +1,42 @@
+import {
+  BadRequestException,
+  Body,
+  Controller,
+  Get,
+  Inject,
+  Param,
+  Post,
+  Req,
+  Res,
+} from "@nestjs/common";
+import type { Request, Response } from "express";
+import { AuthService } from "../auth/auth.service.js";
+import { validate } from "../common/http.js";
+import { futureDate } from "../policy.js";
+import { eventInput } from "./event.model.js";
+import { EventsService } from "./events.service.js";
+@Controller("api/events")
+export class EventsController {
+  constructor(
+    @Inject(AuthService) private readonly auth: AuthService,
+    @Inject(EventsService) private readonly events: EventsService,
+  ) {}
+  @Get() async list(@Req() req: Request) {
+    return this.events.list(await this.auth.actor(req));
+  }
+  @Post() async create(@Req() req: Request, @Body() body: unknown) {
+    const actor = await this.auth.diklat(req);
+    const data = validate(eventInput, body);
+    if (!futureDate(data.date, data.time))
+      throw new BadRequestException("Pilih jam bulat pada tanggal mendatang.");
+    return this.events.create(actor, data);
+  }
+  @Post(":id/join") async join(
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+    @Param("id") id: string,
+  ) {
+    await this.events.join(await this.auth.writer(req, res), id);
+    return { ok: true };
+  }
+}

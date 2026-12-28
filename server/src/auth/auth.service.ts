@@ -1,0 +1,135 @@
+import {
+  ForbiddenException,
+  Inject,
+  Injectable,
+  UnauthorizedException,
+} from "@nestjs/common";
+import type { Request, Response } from "express";
+import { cookie, hash, setCookie, token } from "../common/http.js";
+import { env, required } from "../config.js";
+import { DatabaseService } from "../database/database.service.js";
+import { resolveRole } from "../policy.js";
+import { DiscordService } from "./discord.service.js";
+import { OAuthStateModel, SessionModel } from "./session.model.js";
+export type Actor = {
+  userId: string;
+  name: string;
+  role: string;
+  guest: boolean;
+  // Semua identitas pemilik data: akun Discord dan/atau cookie tamu browser ini.
+  ids: string[];
+};
+export const SESSION_AGE = 8 * 3600000;
+export const OAUTH_AGE = 600000;
+const guestId = (key: string) => "guest:" + hash(key);
+@Injectable()
+export class AuthService {
+  constructor(
+    @Inject(DatabaseService) private readonly db: DatabaseService,
+    @Inject(DiscordService) private readonly discord: DiscordService,
+  ) {}
+  async startLogin() {
+    required(
+      "DISCORD_CLIENT_ID",
+      "DISCORD_CLIENT_SECRET",
+      "DISCORD_DIREKSI_ROLE_ID",
+      "DISCORD_STAFF_ROLE_ID",
+      "DISCORD_BOT_TOKEN",
+      "DISCORD_REDIRECT_URI",
+      "DISCORD_GUILD_ID",
+    );
+    const state = token();
+    const states = await this.db.use(OAuthStateModel);
+    await states.create({
+      key: hash(state),
+      expiresAt: new Date(Date.now() + OAUTH_AGE),
+    });
+    return { state, url: this.discord.authorizeUrl(state) };
+  }
+  async consumeState(state: string) {
+    const states = await this.db.use(OAuthStateModel);
+    const found = await states.findOneAndDelete({
+      key: hash(state),
+      expiresAt: { $gt: new Date() },
+    });
+    if (!found) throw new UnauthorizedException("OAuth kedaluwarsa");
+  }
+  async createSession(code: string, oldKey: string) {
+    const user = await this.discord.userFromCode(code);
+    if (oldKey) await this.endSession(oldKey);
+    const key = token();
+    const sessions = await this.db.use(SessionModel);
+    await sessions.create({
+      key: hash(key),
+      userId: user.id,
+      name: user.name,
+      expiresAt: new Date(Date.now() + SESSION_AGE),
+    });
+    return key;
+  }
+  async endSession(key: string) {
+    const sessions = await this.db.use(SessionModel);
+    await sessions.deleteOne({ key: hash(key) });
+  }
+  // Role diperiksa ulang ke Discord pada setiap permintaan.
+  async member(req: Request) {
+    const key = cookie(req, "smmc_session");
+    if (!key) throw new UnauthorizedException();
+    const sessions = await this.db.use(SessionModel);
+    const s = await sessions
+      .findOne({ key: hash(key), expiresAt: { $gt: new Date() } })
+      .lean();
+    if (!s) throw new UnauthorizedException();
+    required(
+      "DISCORD_BOT_TOKEN",
+      "DISCORD_DIREKSI_ROLE_ID",
+      "DISCORD_STAFF_ROLE_ID",
+    );
+    const m = await this.discord.member(s.userId);
+    const role = m
+      ? resolveRole(
+          m.roles,
+          env.DISCORD_DIREKSI_ROLE_ID!,
+          env.DISCORD_STAFF_ROLE_ID!,
+          env.DISCORD_FTO_ROLE_ID || "",
+        )
+      : "viewer";
+    return { userId: s.userId, role, name: m?.nick || s.name };
+  }
+  // Portal terbuka untuk umum; pengunjung tanpa login dikenali lewat cookie tamu.
+  async actor(req: Request): Promise<Actor> {
+    const key = cookie(req, "smmc_guest");
+    const ids = key ? [guestId(key)] : [];
+    try {
+      const m = await this.member(req);
+      return { ...m, guest: false, ids: [m.userId, ...ids] };
+    } catch (e) {
+      if (!(e instanceof UnauthorizedException)) throw e;
+    }
+    return {
+      userId: ids[0] || "",
+      name: "Tamu",
+      role: "guest",
+      guest: true,
+      ids,
+    };
+  }
+  // Dipakai pada mutasi: menerbitkan cookie tamu bila pengunjung belum punya identitas.
+  async writer(req: Request, res: Response): Promise<Actor> {
+    const a = await this.actor(req);
+    if (a.userId) return a;
+    const key = token();
+    setCookie(res, "smmc_guest", key, 365 * 86400000);
+    return { ...a, userId: guestId(key), ids: [guestId(key)] };
+  }
+  async diklat(req: Request) {
+    const a = await this.actor(req);
+    if (a.guest)
+      throw new UnauthorizedException(
+        "Masuk sebagai Diklat untuk melanjutkan.",
+      );
+    if (a.role !== "staff")
+      throw new ForbiddenException("Hanya Diklat yang dapat melakukan ini.");
+    return a;
+  }
+}

@@ -23,6 +23,8 @@ Portal pembelajaran GTA RP Rumah Sakit Satu Mimpi. Identitas visual emerald #1F7
 
 ## Data MongoDB
 
+Diakses melalui Mongoose; skema tiap koleksi berada di `server/src/**/*.model.ts`.
+
 materials (materi Diklat), events (kapasitas dan peserta, pendaftaran atomik), sessions (TTL 8 jam), oauth (TTL 10 menit), limits (TTL), appointments (unique partial index pada slot active). Session cookie HttpOnly, SameSite=Lax, Secure production; pemeriksaan Origin pada mutasi. OAuth state sekali pakai. Token bot/secret hanya di backend.
 
 ## API

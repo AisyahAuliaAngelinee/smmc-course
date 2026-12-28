@@ -1,6 +1,6 @@
 # SMMC Course
 
-Portal pembelajaran Rumah Sakit Satu Mimpi dengan tampilan murid dan FTO/Diklat. Next.js App Router client, NestJS server, MongoDB, Discord OAuth, Framer Motion, komponen Button bergaya shadcn/ui dengan Animate UI, Radix dialog, dan Excalidraw.
+Portal pembelajaran Rumah Sakit Satu Mimpi dengan tampilan murid dan FTO/Diklat. Next.js App Router client, NestJS server berpola MVC, MongoDB dengan Mongoose, Discord OAuth, Framer Motion, komponen Button bergaya shadcn/ui dengan Animate UI, Radix dialog, dan Excalidraw.
 
 **Status: implementasi awal tersimpan di GitHub; integrasi produksi dan preview localhost belum diverifikasi.** Lihat [Sprint 01](docs/sprints/SPRINT-01.md) untuk hasil pengujian dan hambatan lingkungan. Proyek tidak otomatis melakukan deployment.
 
@@ -69,6 +69,8 @@ pnpm check
 pnpm test
 ```
 
+`pnpm test` menguji API terhadap MongoDB sementara di memori dengan Discord tiruan. Jalankan pertama kali dengan internet karena binary MongoDB (sekitar 85 MB) diunduh sekali.
+
 Gunakan browser tanpa login serta akun tanpa role, Staff Management, dan Direksi untuk memeriksa bahwa hanya Diklat yang dapat menambah materi dan agenda. Uji bentrok slot, penolakan/cancel, logout, OAuth state kedaluwarsa, tampilan mobile, keyboard dialog, dan kanvas.
 
 ## Vercel
@@ -78,6 +80,15 @@ Buat project frontend dengan root client (preset Next.js) dan backend dengan roo
 ## Struktur
 
 client/app, client/components, client/lib, client/public/assets; server/src; docs/sprints; scripts; assets.
+
+Server memakai pola MVC dengan satu folder per fitur (auth, appointments, events, materials, contact):
+
+- Model (`*.model.ts`): skema Mongoose, index, dan validasi input Zod.
+- View: client Next.js; server hanya mengirim JSON.
+- Controller (`*.controller.ts`): route HTTP, cookie, dan validasi permintaan.
+- Service (`*.service.ts`): aturan bisnis dan query. Akses model selalu lewat `DatabaseService.use()` agar koneksi dan index siap.
+
+Dev server memakai tsx, yang tidak menghasilkan metadata tipe decorator. Karena itu dependency pada constructor harus ditulis eksplisit dengan `@Inject(NamaClass)`.
 
 ## GitHub
 
@@ -97,4 +108,4 @@ Identitas font referensi tidak diketahui; digunakan padanan Manrope/DM Sans. Sel
 
 ## Status environment pengerjaan
 
-Dependency client dan server terpasang dengan pnpm (pnpm-lock.yaml per folder). Typecheck client, typecheck server, dan empat pengujian kebijakan lulus. Preview localhost di browser, login Discord nyata, koneksi MongoDB, dan aset Human Atlas 3D belum diverifikasi. Buka portal melalui http://localhost:3000, bukan 127.0.0.1, agar sesuai dengan CLIENT_ORIGIN dan redirect URI Discord. File .env lokal tidak diunggah ke GitHub.
+Dependency client dan server terpasang dengan pnpm (pnpm-lock.yaml per folder). Typecheck client, typecheck server, dan 12 pengujian (kebijakan dan API) lulus. Preview localhost di browser, login Discord nyata, koneksi MongoDB Atlas, dan aset Human Atlas 3D belum diverifikasi. Buka portal melalui http://localhost:3000, bukan 127.0.0.1, agar sesuai dengan CLIENT_ORIGIN dan redirect URI Discord. File .env lokal tidak diunggah ke GitHub.

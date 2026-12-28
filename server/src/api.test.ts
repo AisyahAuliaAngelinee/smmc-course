@@ -1,0 +1,222 @@
+import "reflect-metadata";
+import { after, before, test } from "node:test";
+import assert from "node:assert/strict";
+import type { INestApplication } from "@nestjs/common";
+import { Test } from "@nestjs/testing";
+import { MongoMemoryServer } from "mongodb-memory-server-core";
+import { AppModule, secure } from "./app.module.js";
+import { DiscordService } from "./auth/discord.service.js";
+const ORIGIN = "http://localhost:3000";
+const messages: string[] = [];
+// Discord palsu: kode OAuth menjadi ID pengguna.
+const discord = {
+  authorizeUrl: (state: string) => "https://discord.test/?state=" + state,
+  userFromCode: async (code: string) => ({ id: code, name: code }),
+  member: async (id: string) => ({ roles: id === "boss" ? ["d"] : ["s"] }),
+  channel: async () => ({ guild_id: "g" }),
+  sendMessage: async (_: string, content: string) => {
+    messages.push(content);
+  },
+};
+let mongo: MongoMemoryServer, app: INestApplication, base: string;
+before(async () => {
+  mongo = await MongoMemoryServer.create();
+  Object.assign(process.env, {
+    NODE_ENV: "test",
+    CLIENT_ORIGIN: ORIGIN,
+    MONGODB_URI: "",
+    MONGODB_DB: "smmc_test",
+    DISCORD_CLIENT_ID: "x",
+    DISCORD_CLIENT_SECRET: "x",
+    DISCORD_REDIRECT_URI: "x",
+    DISCORD_BOT_TOKEN: "x",
+    DISCORD_GUILD_ID: "g",
+    DISCORD_DIREKSI_ROLE_ID: "d",
+    DISCORD_STAFF_ROLE_ID: "s",
+    DISCORD_FTO_ROLE_ID: "f",
+    DISCORD_CHAT_OOC_CHANNEL_ID: "c",
+  });
+  const ref = await Test.createTestingModule({ imports: [AppModule] })
+    .overrideProvider(DiscordService)
+    .useValue(discord)
+    .compile();
+  app = ref.createNestApplication();
+  secure(app);
+  await app.listen(0, "127.0.0.1");
+  base = await app.getUrl();
+});
+after(async () => {
+  await app?.close();
+  await mongo?.stop();
+});
+// Browser mini yang menyimpan cookie.
+function browser() {
+  const jar = new Map<string, string>();
+  return async (
+    method: string,
+    path: string,
+    body?: unknown,
+    origin = ORIGIN,
+  ) => {
+    const r = await fetch(base + "/api" + path, {
+      method,
+      redirect: "manual",
+      headers: {
+        origin,
+        "content-type": "application/json",
+        cookie: [...jar].map(([k, v]) => `${k}=${v}`).join("; "),
+      },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+    for (const c of r.headers.getSetCookie()) {
+      const [k, v] = c.split(";")[0].split("=");
+      if (v) jar.set(k, v);
+      else jar.delete(k);
+    }
+    const text = await r.text();
+    let json: any = null;
+    try {
+      json = JSON.parse(text);
+    } catch {}
+    return {
+      status: r.status,
+      location: r.headers.get("location") || "",
+      json,
+    };
+  };
+}
+async function login(user: string) {
+  const b = browser();
+  const { location } = await b("GET", "/auth/discord");
+  const state = new URL(location).searchParams.get("state");
+  const done = await b("GET", `/auth/callback?code=${user}&state=${state}`);
+  assert.equal(done.location, ORIGIN);
+  return b;
+}
+const day = (n: number) =>
+  new Date(Date.now() + n * 86400000).toISOString().slice(0, 10);
+const booking = (date: string) => ({
+  title: "Belajar triase",
+  type: "Pembelajaran",
+  mentor: "Tim FTO",
+  date,
+  time: "19:00",
+  name: "Budi",
+});
+test("server hidup tanpa MongoDB dan membalas 503", async () => {
+  const b = browser();
+  assert.equal((await b("GET", "/health")).json.databaseConfigured, false);
+  assert.equal((await b("GET", "/materials")).status, 503);
+  process.env.MONGODB_URI = mongo.getUri();
+  assert.deepEqual((await b("GET", "/materials")).json, []);
+});
+test("mutasi dari origin lain ditolak", async () => {
+  const r = await browser()("POST", "/appointments", {}, "https://evil.test");
+  assert.equal(r.status, 403);
+});
+test("login, role, state sekali pakai, dan logout", async () => {
+  const boss = await login("boss");
+  assert.deepEqual((await boss("GET", "/me")).json, {
+    id: "boss",
+    name: "boss",
+    role: "staff",
+  });
+  assert.match(
+    (await boss("GET", "/auth/callback?code=boss&state=palsu")).location,
+    /login_error/,
+  );
+  assert.equal((await boss("POST", "/logout")).status, 201);
+  assert.equal((await boss("GET", "/me")).status, 401);
+});
+test("appointment: kepemilikan, bentrok, dan keputusan", async () => {
+  const guest = browser(),
+    other = browser(),
+    boss = await login("boss");
+  const { name, ...anonymous } = booking(day(3));
+  assert.equal((await guest("POST", "/appointments", anonymous)).status, 400);
+  const made = await guest("POST", "/appointments", booking(day(3)));
+  assert.equal(made.status, 201);
+  assert.equal(made.json.name, "Budi (tamu)");
+  const { id } = made.json;
+  assert.equal(
+    (await guest("POST", "/appointments", booking(day(4)))).status,
+    429,
+  );
+  assert.equal(
+    (await other("POST", "/appointments", booking(day(3)))).status,
+    409,
+  );
+  const mine = (await guest("GET", "/appointments")).json;
+  assert.equal(mine.length, 1);
+  assert.equal("_id" in mine[0], false);
+  assert.deepEqual((await other("GET", "/appointments")).json, []);
+  assert.equal((await boss("GET", "/appointments")).json.length, 1);
+  const patch = (b: typeof guest, status: string) =>
+    b("PATCH", "/appointments/" + id, { status });
+  assert.equal((await patch(other, "Dibatalkan")).status, 403);
+  assert.equal((await patch(guest, "Disetujui")).status, 403);
+  assert.equal((await patch(boss, "Ditolak")).status, 200);
+  assert.equal((await patch(boss, "Disetujui")).status, 409);
+  // Slot yang ditolak dapat dipesan lagi.
+  assert.equal(
+    (await browser()("POST", "/appointments", booking(day(3)))).status,
+    201,
+  );
+});
+test("slot sama yang dipesan bersamaan hanya berhasil sekali", async () => {
+  const results = await Promise.all(
+    Array.from({ length: 5 }, () =>
+      browser()("POST", "/appointments", booking(day(9))),
+    ),
+  );
+  assert.equal(results.filter((r) => r.status === 201).length, 1);
+  assert.equal(results.filter((r) => r.status === 409).length, 4);
+});
+test("agenda: hanya Diklat menerbitkan, kapasitas dijaga", async () => {
+  const boss = await login("boss"),
+    student = await login("murid"),
+    guest = browser();
+  const event = {
+    title: "Pelatihan BLS",
+    type: "Pelatihan",
+    date: day(5),
+    time: "20:00",
+    capacity: 1,
+  };
+  assert.equal((await guest("POST", "/events", event)).status, 401);
+  assert.equal((await student("POST", "/events", event)).status, 403);
+  const { json } = await boss("POST", "/events", event);
+  const joins = await Promise.all(
+    [guest, student].map((b) => b("POST", `/events/${json.id}/join`)),
+  );
+  assert.deepEqual(joins.map((r) => r.status).sort(), [201, 409]);
+  const [listed] = (await boss("GET", "/events")).json;
+  assert.equal(listed.registeredCount, 1);
+  assert.equal(listed.registered, false);
+  assert.equal("attendees" in listed || "createdBy" in listed, false);
+});
+test("materi: hanya Diklat menambah, publik membaca", async () => {
+  const boss = await login("boss"),
+    guest = browser();
+  const item = {
+    courseId: "trainee",
+    title: "Dasar triase",
+    content: "Isi materi triase.",
+  };
+  assert.equal((await guest("POST", "/materials", item)).status, 401);
+  assert.equal(
+    (await boss("POST", "/materials", { ...item, link: "javascript:alert(1)" }))
+      .status,
+    400,
+  );
+  assert.equal((await boss("POST", "/materials", item)).status, 201);
+  const [listed] = (await guest("GET", "/materials")).json;
+  assert.equal(listed.title, item.title);
+  assert.equal("createdBy" in listed, false);
+});
+test("kontak: pesan dibersihkan dan dibatasi", async () => {
+  const data = { name: "Budi\n`x", role: "Direksi" };
+  assert.equal((await browser()("POST", "/contact", data)).status, 201);
+  assert.match(messages[0], /Nama: Budi {2}x\n/);
+  assert.equal((await browser()("POST", "/contact", data)).status, 429);
+});
