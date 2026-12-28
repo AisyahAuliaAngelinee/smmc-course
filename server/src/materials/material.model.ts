@@ -18,7 +18,7 @@ const stepInput = z
     image: z
       .string()
       .max(500)
-      .regex(/^(https:\/\/\S+|\/assets\/\S+)$/)
+      .regex(/^(https:\/\/\S+|\/assets\/\S+|\/api\/images\/[\w-]+)$/)
       .optional(),
   })
   .strict();

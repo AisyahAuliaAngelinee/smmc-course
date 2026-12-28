@@ -2,8 +2,11 @@
 export async function api(method: string, path: string, body?: unknown) {
   const r = await fetch("/api" + path, {
     method,
-    headers: { "Content-Type": "application/json" },
-    body: body === undefined ? undefined : JSON.stringify(body),
+    headers: {
+      "Content-Type": body instanceof Blob ? body.type : "application/json",
+    },
+    body:
+      body === undefined || body instanceof Blob ? body : JSON.stringify(body),
   });
   const data = await r.json().catch(() => null);
   if (!r.ok) throw Error(data?.message || "Permintaan gagal diproses.");

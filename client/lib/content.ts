@@ -563,6 +563,9 @@ export const serverMessages: Record<string, string> = {
   "Discord login gagal": "Discord login failed",
   "Discord sementara tidak tersedia. Coba lagi.":
     "Discord is temporarily unavailable. Try again.",
+  "File gambar tidak dapat dibaca.": "The image file could not be read.",
+  "File harus berupa gambar PNG, JPG, WebP, atau GIF.":
+    "The file must be a PNG, JPG, WebP or GIF image.",
   "Hanya Diklat yang dapat melakukan ini.": "Only Diklat can do this.",
   "Integrasi belum dikonfigurasi. Hubungi pengelola.":
     "The integration is not configured. Contact an administrator.",
@@ -596,5 +599,6 @@ export const serverMessages: Record<string, string> = {
     "This mentor slot is already booked. Choose another time.",
   "Sudah terdaftar atau kapasitas penuh":
     "Already registered, or the event is full",
+  "Ukuran gambar terlalu besar.": "The image is too large.",
   "Tunggu sebelum mengirim kembali.": "Please wait before sending again.",
 };

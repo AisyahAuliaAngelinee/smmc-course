@@ -75,16 +75,20 @@ function browser() {
     path: string,
     body?: unknown,
     origin = ORIGIN,
+    type = "application/json",
   ) => {
     const r = await fetch(base + "/api" + path, {
       method,
       redirect: "manual",
       headers: {
         origin,
-        "content-type": "application/json",
+        "content-type": type,
         cookie: [...jar].map(([k, v]) => `${k}=${v}`).join("; "),
       },
-      body: body === undefined ? undefined : JSON.stringify(body),
+      body:
+        body === undefined || Buffer.isBuffer(body)
+          ? (body as BodyInit | undefined)
+          : JSON.stringify(body),
     });
     for (const c of r.headers.getSetCookie()) {
       const [k, v] = c.split(";")[0].split("=");
@@ -470,6 +474,46 @@ test("modul bawaan dapat diubah dan dihapus beserta langkahnya", async () => {
   const [restored] = await find();
   assert.equal("hidden" in restored || "sections" in restored, false);
   assert.equal((await staff("POST", "/materials", data)).status, 201);
+});
+test("gambar: hanya pengelola mengunggah, jenis dan ukuran diperiksa", async () => {
+  const { default: mongoose } = await import("mongoose");
+  const images = mongoose.connection.collection("images");
+  // PNG 1x1.
+  const png = Buffer.from(
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
+    "base64",
+  );
+  const staff = await login("staf");
+  const upload = (b: typeof staff, body: Buffer) =>
+    b("POST", "/images", body, ORIGIN, "image/png");
+  assert.equal((await upload(browser(), png)).status, 401);
+  const svg = Buffer.from("<svg onload=alert(1)>");
+  assert.equal((await upload(staff, svg)).status, 400);
+  assert.equal(
+    (await upload(staff, Buffer.alloc(2 * 1024 * 1024 + 1))).status,
+    413,
+  );
+  const { status, json } = await upload(staff, png);
+  assert.equal(status, 201);
+  const shown = await fetch(base + json.url);
+  assert.equal(shown.headers.get("content-type"), "image/png");
+  assert.match(shown.headers.get("cache-control") || "", /immutable/);
+  assert.deepEqual(Buffer.from(await shown.arrayBuffer()), png);
+  const material = {
+    courseId: "sop",
+    title: "Dengan gambar",
+    content: "",
+    sections: [
+      { label: "", steps: [{ title: "Satu", text: "", image: json.url }] },
+    ],
+  };
+  assert.equal((await staff("POST", "/materials", material)).status, 201);
+  // Gambar lama yang tidak dipakai dibuang; yang dipakai materi dipertahankan.
+  const unused = (await upload(staff, png)).json.url;
+  await images.updateMany({}, { $set: { createdAt: new Date(0) } });
+  await upload(staff, png);
+  assert.equal((await fetch(base + json.url)).status, 200);
+  assert.equal((await fetch(base + unused)).status, 404);
 });
 test("kapasitas agenda tidak boleh kurang dari jumlah peserta", async () => {
   const staff = await login("staf");

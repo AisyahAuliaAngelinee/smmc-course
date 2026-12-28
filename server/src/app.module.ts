@@ -1,4 +1,5 @@
 import { Module, type INestApplication } from "@nestjs/common";
+import type { NestExpressApplication } from "@nestjs/platform-express";
 import type { Request, Response } from "express";
 import { AnnouncementsModule } from "./announcements/announcements.module.js";
 import { AppointmentsModule } from "./appointments/appointments.module.js";
@@ -7,6 +8,8 @@ import { clientOrigin } from "./config.js";
 import { ContactModule } from "./contact/contact.module.js";
 import { DatabaseModule } from "./database/database.module.js";
 import { EventsModule } from "./events/events.module.js";
+import { MAX_IMAGE_BYTES } from "./images/image.model.js";
+import { ImagesModule } from "./images/images.module.js";
 import { HealthController } from "./health.controller.js";
 import { MaterialsModule } from "./materials/materials.module.js";
 @Module({
@@ -16,6 +19,7 @@ import { MaterialsModule } from "./materials/materials.module.js";
     AnnouncementsModule,
     AppointmentsModule,
     EventsModule,
+    ImagesModule,
     MaterialsModule,
     ContactModule,
   ],
@@ -33,5 +37,10 @@ export function secure(app: INestApplication) {
     )
       return res.status(403).json({ message: "Origin tidak diizinkan" });
     next();
+  });
+  // Unggahan gambar dikirim sebagai file mentah, bukan JSON.
+  (app as NestExpressApplication).useBodyParser("raw", {
+    type: ["image/*"],
+    limit: MAX_IMAGE_BYTES,
   });
 }

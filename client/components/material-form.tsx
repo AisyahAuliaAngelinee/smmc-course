@@ -3,6 +3,7 @@ import { useState } from "react";
 import { ArrowRight, ArrowUp, Plus, Trash2 } from "lucide-react";
 import { courses, type MaterialStep, type Section } from "@/lib/content";
 import { sharedCourses, type Module } from "@/lib/modules";
+import ImageInput from "./image-input";
 import { usePreferences } from "@/lib/preferences";
 const MAX_SECTIONS = 4,
   MAX_STEPS = 30;
@@ -29,17 +30,28 @@ export default function MaterialForm({
 }) {
   const { tr, tx } = usePreferences();
   const [sections, setSections] = useState<Section[]>(draft?.sections || []);
+  // Selama mengunggah, urutan langkah dikunci agar gambar tidak masuk ke langkah lain.
+  const [uploads, setUploads] = useState(0);
+  const uploading = uploads > 0;
   const shared = draft ? sharedCourses(draft) : [];
   const updateSection = (index: number, change: Partial<Section>) =>
-    setSections(
-      sections.map((s, i) => (i === index ? { ...s, ...change } : s)),
+    setSections((all) =>
+      all.map((s, i) => (i === index ? { ...s, ...change } : s)),
     );
   function updateStep(s: number, index: number, change: Partial<MaterialStep>) {
-    updateSection(s, {
-      steps: sections[s].steps.map((x, i) =>
-        i === index ? { ...x, ...change } : x,
+    // Memakai isi terbaru karena unggahan bisa selesai setelah teks lain diketik.
+    setSections((all) =>
+      all.map((section, n) =>
+        n === s
+          ? {
+              ...section,
+              steps: section.steps.map((x, i) =>
+                i === index ? { ...x, ...change } : x,
+              ),
+            }
+          : section,
       ),
-    });
+    );
   }
   function removeStep(s: number, index: number) {
     const steps = sections[s].steps.filter((_, i) => i !== index);
@@ -173,6 +185,7 @@ export default function MaterialForm({
                   {i > 0 && (
                     <button
                       type="button"
+                      disabled={uploading}
                       aria-label={`${tr("Naikkan langkah", "Move up step")} ${i + 1}`}
                       onClick={() => moveUp(s, i)}
                     >
@@ -182,6 +195,7 @@ export default function MaterialForm({
                   <button
                     type="button"
                     className="danger"
+                    disabled={uploading}
                     aria-label={`${tr("Hapus langkah", "Delete step")} ${i + 1}`}
                     onClick={() => removeStep(s, i)}
                   >
@@ -207,20 +221,14 @@ export default function MaterialForm({
                   rows={2}
                 />
               </label>
-              <label>
-                {tr("Tautan gambar (opsional)", "Image link (optional)")}
-                <input
-                  value={step.image || ""}
-                  onChange={(e) => updateStep(s, i, { image: e.target.value })}
-                  pattern="\s*(https://.+|/assets/.+)"
-                  title={tr(
-                    "Awali dengan https:// atau /assets/",
-                    "Start with https:// or /assets/",
-                  )}
-                  maxLength={500}
-                  placeholder="https://"
-                />
-              </label>
+              <ImageInput
+                label={`${i + 1}`}
+                value={step.image || ""}
+                onChange={(image) => updateStep(s, i, { image })}
+                onUploading={(active) =>
+                  setUploads((n) => n + (active ? 1 : -1))
+                }
+              />
             </div>
           ))}
           <div className="inline-actions">
@@ -238,6 +246,7 @@ export default function MaterialForm({
               <button
                 type="button"
                 className="danger"
+                disabled={uploading}
                 onClick={() => setSections(sections.filter((_, i) => i !== s))}
               >
                 <Trash2 size={13} /> {tr("Hapus tab", "Delete tab")}
@@ -259,12 +268,14 @@ export default function MaterialForm({
           </button>
         </div>
       )}
-      <button className="button" disabled={busy}>
+      <button className="button" disabled={busy || uploading}>
         {busy
           ? tr("Menyimpan…", "Saving…")
-          : draft
-            ? tr("Simpan perubahan", "Save changes")
-            : tr("Terbitkan materi", "Publish material")}
+          : uploading
+            ? tr("Menunggu gambar…", "Waiting for images…")
+            : draft
+              ? tr("Simpan perubahan", "Save changes")
+              : tr("Terbitkan materi", "Publish material")}
         <ArrowRight size={16} />
       </button>
     </form>

@@ -86,7 +86,7 @@ Teks antarmuka ditulis berpasangan, `tr("Indonesia", "English")`, dari `usePrefe
 
 client/app, client/components, client/lib, client/public/assets; server/src; docs/sprints; scripts; assets.
 
-Server memakai pola MVC dengan satu folder per fitur (auth, announcements, appointments, events, materials, contact):
+Server memakai pola MVC dengan satu folder per fitur (auth, announcements, appointments, events, images, materials, contact):
 
 - Model (`*.model.ts`): skema Mongoose, index, dan validasi input Zod.
 - View: client Next.js; server hanya mengirim JSON.
@@ -113,4 +113,4 @@ Identitas font referensi tidak diketahui; digunakan padanan Manrope/DM Sans. Sel
 
 ## Status environment pengerjaan
 
-Dependency client dan server terpasang dengan pnpm (pnpm-lock.yaml per folder). Typecheck client, typecheck server, dan 23 pengujian (kebijakan dan API) lulus. Preview localhost di browser, login Discord nyata, koneksi MongoDB Atlas, dan aset Human Atlas 3D belum diverifikasi. Buka portal melalui http://localhost:3000, bukan 127.0.0.1, agar sesuai dengan CLIENT_ORIGIN dan redirect URI Discord. File .env lokal tidak diunggah ke GitHub.
+Dependency client dan server terpasang dengan pnpm (pnpm-lock.yaml per folder). Typecheck client, typecheck server, dan 24 pengujian (kebijakan dan API) lulus. Preview localhost di browser, login Discord nyata, koneksi MongoDB Atlas, dan aset Human Atlas 3D belum diverifikasi. Buka portal melalui http://localhost:3000, bukan 127.0.0.1, agar sesuai dengan CLIENT_ORIGIN dan redirect URI Discord. File .env lokal tidak diunggah ke GitHub.
