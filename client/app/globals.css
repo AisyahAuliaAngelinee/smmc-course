@@ -190,11 +190,14 @@ p {
   margin-top: 3px;
 }
 .main-shell {
+  display: flex;
+  flex-direction: column;
   margin-left: 244px;
   width: calc(100% - 244px);
 }
 .topbar {
   height: 77px;
+  flex-shrink: 0;
   background: #ffffffdc;
   backdrop-filter: blur(12px);
   border-bottom: 1px solid var(--line);
@@ -234,8 +237,18 @@ p {
 }
 main {
   max-width: 1620px;
-  margin: auto;
+  width: 100%;
+  margin: 0 auto;
   padding: 22px 38px 0;
+}
+/* Isi halaman mengisi sisa tinggi layar agar footer selalu di paling bawah. */
+.main-shell > main {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+.page-content {
+  flex: 1 0 auto;
 }
 .demo-note {
   font-size: 10px;
@@ -750,6 +763,9 @@ footer {
 .page-heading {
   margin: 20px 0 30px;
 }
+.demo-note + .page-content .page-heading {
+  margin-top: 0;
+}
 .page-heading p {
   margin-top: 10px;
 }
@@ -1079,6 +1095,12 @@ td small {
 .step > div {
   flex: 1;
   min-width: 0;
+}
+.expired {
+  color: #c62828;
+}
+[data-theme="dark"] .expired {
+  color: #ff8a80;
 }
 .step-image {
   display: block;

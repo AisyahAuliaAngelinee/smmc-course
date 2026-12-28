@@ -386,7 +386,10 @@ export default function Portal() {
 			kind: tr("Panduan", "Guide"),
 			keywords: [
 				g.subtitle,
-				...[...g.steps, ...(g.updateSteps || [])].flatMap(([t, d]) => [t, d]),
+				...[...g.steps, ...(g.alternative?.steps || [])].flatMap(([t, d]) => [
+					t,
+					d,
+				]),
 				...(g.extra ? [g.extra] : []),
 			]
 				.map(tx)
@@ -549,6 +552,7 @@ export default function Portal() {
 					)}
 					<AnimatePresence mode="wait">
 						<motion.div
+							className="page-content"
 							key={page + courseId}
 							initial={{ opacity: 0, y: 10 }}
 							animate={{ opacity: 1, y: 0 }}

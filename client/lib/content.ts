@@ -43,7 +43,10 @@ export const levels: Course[] = [
         ...L("Pembuatan surat kesehatan", "Issuing a health certificate"),
         guide: "letter",
       },
-      L("Mekanisme membangunkan pasien", "How to wake a patient"),
+      {
+        ...L("Mekanisme Penanganan Pasien", "Patient Handling Mechanics"),
+        guide: "patient",
+      },
       L(
         "Basic Life Support, Vital Signs & GCS",
         "Basic Life Support, Vital Signs & GCS",
@@ -211,8 +214,9 @@ export type Guide = {
   subtitle: Text;
   icon: string;
   steps: Step[];
-  // Bila diisi, panduan memiliki tab "Buat baru" dan "Update kartu".
-  updateSteps?: Step[];
+  // Bila diisi, panduan memiliki dua tab: `steps` dengan nama `stepsLabel`, lalu alternatifnya.
+  stepsLabel?: Text;
+  alternative?: { label: Text; steps: Step[] };
   // Langkah yang belum memiliki gambar menampilkan tempat gambar.
   illustrated?: boolean;
   extra?: Text;
@@ -227,6 +231,7 @@ export const guides: Guide[] = [
     ),
     icon: "card",
     illustrated: true,
+    stepsLabel: L("Buat baru", "Create new"),
     steps: [
       [
         L("Verifikasi identitas", "Verify identity"),
@@ -275,58 +280,93 @@ export const guides: Guide[] = [
         ),
       ],
     ],
-    updateSteps: [
-      [
-        L("Minta kartu lama", "Ask for the old card"),
-        L(
-          "Minta pasien menyerahkan kartu sehat lama.",
-          "Ask the patient for their old health card.",
-        ),
+    alternative: {
+      label: L("Update kartu", "Update card"),
+      steps: [
+        [
+          L("Minta kartu lama", "Ask for the old card"),
+          L(
+            "Minta pasien untuk menunjukkan kartu yang sudah Expired.",
+            "Ask the patient to show the card that has Expired.",
+          ),
+        ],
+        [
+          L("Buka Manage Kartu", "Open Manage Kartu"),
+          L(
+            "Pilih menu “Manage Kartu”.",
+            "Choose the “Manage Kartu” (Manage Cards) menu.",
+          ),
+        ],
+        [
+          L("Cari pasien", "Find the patient"),
+          L("Cari nama pasien.", "Search for the patient's name."),
+        ],
+        [
+          L("Atur masa berlaku", "Set the validity period"),
+          L(
+            "Sesuaikan tanggal masa berlaku selama 14 hari.",
+            "Set the validity to 14 days.",
+          ),
+        ],
+        [
+          L("Perbarui foto", "Update the photo"),
+          L(
+            "Perbarui foto pasien jika diperlukan.",
+            "Update the patient's photo if needed.",
+          ),
+        ],
+        [
+          L("Simpan kartu", "Save the card"),
+          L("Klik “Buat”.", "Click “Buat” (Create)."),
+        ],
+        [
+          L("Verifikasi oleh pasien", "Patient verification"),
+          L(
+            "Minta pasien mengecek kembali kartu dan pastikan data benar.",
+            "Ask the patient to double-check the card and confirm the details are correct.",
+          ),
+        ],
+        [
+          L("Billing", "Billing"),
+          L(
+            "Lakukan billing setelah kartu diverifikasi.",
+            "Bill the patient once the card has been verified.",
+          ),
+        ],
       ],
+    },
+  },
+  {
+    id: "patient",
+    title: L("Mekanisme Penanganan Pasien", "Patient Handling Mechanics"),
+    subtitle: L("Revive dan treatment", "Revive and treatment"),
+    icon: "heart",
+    stepsLabel: L("Revive", "Revive"),
+    steps: [
       [
-        L("Buka Manage Kartu", "Open Manage Kartu"),
-        L(
-          "Pilih menu “Manage Kartu”.",
-          "Choose the “Manage Kartu” (Manage Cards) menu.",
-        ),
+        L("Buka radial menu", "Open the radial menu"),
+        L("Tahan tombol F1 pada keyboard.", "Hold the F1 key on the keyboard."),
       ],
+      [L("Pilih Jobs", "Choose Jobs"), L("Tekan “Jobs”.", "Press “Jobs”.")],
       [
-        L("Cari pasien", "Find the patient"),
-        L("Cari nama pasien.", "Search for the patient's name."),
-      ],
-      [
-        L("Atur masa berlaku", "Set the validity period"),
-        L(
-          "Sesuaikan tanggal masa berlaku selama 14 hari.",
-          "Set the validity to 14 days.",
-        ),
-      ],
-      [
-        L("Perbarui foto", "Update the photo"),
-        L(
-          "Perbarui foto pasien jika diperlukan.",
-          "Update the patient's photo if needed.",
-        ),
-      ],
-      [
-        L("Simpan kartu", "Save the card"),
-        L("Klik “Buat”.", "Click “Buat” (Create)."),
-      ],
-      [
-        L("Verifikasi oleh pasien", "Patient verification"),
-        L(
-          "Minta pasien mengecek kembali kartu dan pastikan data benar.",
-          "Ask the patient to double-check the card and confirm the details are correct.",
-        ),
-      ],
-      [
-        L("Billing", "Billing"),
-        L(
-          "Lakukan billing setelah kartu diverifikasi.",
-          "Bill the patient once the card has been verified.",
-        ),
+        L("Pilih Revive", "Choose Revive"),
+        L("Tekan “Revive”.", "Press “Revive”."),
       ],
     ],
+    alternative: {
+      label: L("Treatment", "Treatment"),
+      steps: [
+        [
+          L("Buka radial menu", "Open the radial menu"),
+          L(
+            "Tahan tombol F1 pada keyboard.",
+            "Hold the F1 key on the keyboard.",
+          ),
+        ],
+        [L("Pilih Jobs", "Choose Jobs"), L("Tekan “Jobs”.", "Press “Jobs”.")],
+        [L("Pilih Heal", "Choose Heal"), L("Tekan “Heal”.", "Press “Heal”.")],
+      ],
+    },
   },
   {
     id: "letter",
@@ -336,6 +376,7 @@ export const guides: Guide[] = [
       "From examination to document",
     ),
     icon: "clipboard",
+    illustrated: true,
     steps: [
       [
         L("Registrasi pasien", "Patient registration"),
