@@ -7,10 +7,15 @@ import { env } from "../config.js";
 @Injectable()
 export class DiscordService {
   private async request(path: string, init: RequestInit = {}): Promise<any> {
-    const r = await fetch("https://discord.com/api/v10" + path, {
+    return this.read(await this.send(path, init));
+  }
+  private send(path: string, init: RequestInit) {
+    return fetch("https://discord.com/api/v10" + path, {
       ...init,
       signal: AbortSignal.timeout(10000),
     });
+  }
+  private async read(r: globalThis.Response): Promise<any> {
     if (!r.ok) {
       if (r.status === 404) return null;
       throw new ServiceUnavailableException(
@@ -32,7 +37,9 @@ export class DiscordService {
     });
     return "https://discord.com/oauth2/authorize?" + q;
   }
-  async userFromCode(code: string): Promise<{ id: string; name: string }> {
+  async userFromCode(
+    code: string,
+  ): Promise<{ id: string; name: string; accessToken: string }> {
     const r = await fetch("https://discord.com/api/oauth2/token", {
       method: "POST",
       headers: { "Content-Type": "application/x-www-form-urlencoded" },
@@ -51,12 +58,22 @@ export class DiscordService {
       headers: { Authorization: `Bearer ${t.access_token}` },
     });
     if (!u?.id) throw new UnauthorizedException();
-    return { id: u.id, name: u.global_name || u.username };
+    return {
+      id: u.id,
+      name: u.global_name || u.username,
+      accessToken: t.access_token,
+    };
   }
-  member(userId: string): Promise<{ roles: string[]; nick?: string } | null> {
-    return this.request(`/guilds/${env.DISCORD_GUILD_ID}/members/${userId}`, {
-      headers: this.bot,
-    });
+  // Memakai izin guilds.members.read milik pengguna, jadi tidak perlu bot di server.
+  async member(
+    accessToken: string,
+  ): Promise<{ roles: string[]; nick?: string | null } | null> {
+    const r = await this.send(
+      `/users/@me/guilds/${env.DISCORD_GUILD_ID}/member`,
+      { headers: { Authorization: `Bearer ${accessToken}` } },
+    );
+    if (r.status === 401) throw new UnauthorizedException();
+    return this.read(r);
   }
   channel(id: string): Promise<{ guild_id?: string } | null> {
     return this.request("/channels/" + id, { headers: this.bot });

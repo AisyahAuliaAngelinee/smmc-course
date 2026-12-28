@@ -559,6 +559,8 @@ export const serverMessages: Record<string, string> = {
     "The integration is not configured. Contact an administrator.",
   "Isi nama agar mentor dapat mengenalimu.":
     "Enter your name so the mentor can recognise you.",
+  "Login hanya untuk role Direksi atau Staff Management di server SMMC.":
+    "Login is only for the Direksi or Staff Management role on the SMMC server.",
   "Login Discord dibatalkan": "Discord login was cancelled",
   "Login Discord gagal. Coba lagi beberapa saat lagi.":
     "Discord login failed. Try again in a moment.",

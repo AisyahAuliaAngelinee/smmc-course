@@ -43,20 +43,21 @@ Nilai rahasia tidak didokumentasikan.
 | server/.env       | DISCORD_CLIENT_ID           | OAuth application ID                  |
 | server/.env       | DISCORD_CLIENT_SECRET       | OAuth application secret              |
 | server/.env       | DISCORD_REDIRECT_URI        | Callback OAuth pada domain client     |
-| server/.env       | DISCORD_BOT_TOKEN           | Token bot server-side                 |
+| server/.env       | DISCORD_BOT_TOKEN           | Opsional; hanya untuk Hubungi Direksi |
 | server/.env       | DISCORD_GUILD_ID            | Guild SMMC                            |
 | server/.env       | DISCORD_DIREKSI_ROLE_ID     | ID role DIREKSI                       |
 | server/.env       | DISCORD_STAFF_ROLE_ID       | ID role Staff Management              |
-| server/.env       | DISCORD_FTO_ROLE_ID         | Role pengelola tambahan; opsional     |
-| server/.env       | DISCORD_CHAT_OOC_CHANNEL_ID | ID channel chat-ooc                   |
+| server/.env       | DISCORD_CHAT_OOC_CHANNEL_ID | Opsional; hanya untuk Hubungi Direksi |
 
 ## Discord
 
-Buat application OAuth dan bot di Discord Developer Portal. Daftarkan redirect URI sesuai server/.env. Undang bot ke server; berikan View Channel dan Send Messages untuk chat-ooc. Pastikan bot boleh mention role Direksi. Salin ID role dan channel menggunakan Developer Mode. Portal memeriksa role berdasarkan ID, bukan nama. Jangan gunakan permission Administrator bila tidak diperlukan.
+Buat application di Discord Developer Portal dan daftarkan redirect URI sesuai server/.env. Login tidak memerlukan bot atau hak admin server: role dibaca lewat izin `guilds.members.read` dari pengguna yang login. Hanya pemilik role DIREKSI atau Staff Management yang dapat login.
+
+Bot hanya diperlukan untuk Hubungi Direksi dan harus diundang oleh admin server. Berikan View Channel dan Send Messages untuk chat-ooc. Pastikan bot boleh mention role Direksi. Salin ID role dan channel menggunakan Developer Mode. Portal memeriksa role berdasarkan ID, bukan nama. Jangan gunakan permission Administrator bila tidak diperlukan.
 
 ## Akses
 
-Semua fitur dapat dipakai tanpa login. Login Discord sebagai Diklat (role DIREKSI, atau Staff Management + FTO) wajib untuk menambah materi, menerbitkan agenda, dan memutuskan appointment. Pada mode demo, login di halaman `/login` hanya simulasi dan tidak memerlukan akun Discord.
+Semua fitur dapat dipakai tanpa login. Login Discord sebagai Diklat (role DIREKSI atau Staff Management) wajib untuk menambah materi, menerbitkan agenda, dan memutuskan appointment. Pada mode demo, login di halaman `/login` hanya simulasi dan tidak memerlukan akun Discord.
 
 ## Anatomi
 
@@ -112,4 +113,4 @@ Identitas font referensi tidak diketahui; digunakan padanan Manrope/DM Sans. Sel
 
 ## Status environment pengerjaan
 
-Dependency client dan server terpasang dengan pnpm (pnpm-lock.yaml per folder). Typecheck client, typecheck server, dan 16 pengujian (kebijakan dan API) lulus. Preview localhost di browser, login Discord nyata, koneksi MongoDB Atlas, dan aset Human Atlas 3D belum diverifikasi. Buka portal melalui http://localhost:3000, bukan 127.0.0.1, agar sesuai dengan CLIENT_ORIGIN dan redirect URI Discord. File .env lokal tidak diunggah ke GitHub.
+Dependency client dan server terpasang dengan pnpm (pnpm-lock.yaml per folder). Typecheck client, typecheck server, dan 18 pengujian (kebijakan dan API) lulus. Preview localhost di browser, login Discord nyata, koneksi MongoDB Atlas, dan aset Human Atlas 3D belum diverifikasi. Buka portal melalui http://localhost:3000, bukan 127.0.0.1, agar sesuai dengan CLIENT_ORIGIN dan redirect URI Discord. File .env lokal tidak diunggah ke GitHub.

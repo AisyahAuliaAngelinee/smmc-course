@@ -49,8 +49,8 @@ export default function Login() {
             </a>
             <small>
               {tr(
-                "Memerlukan role Direksi atau FTO di server SMMC.",
-                "Requires the Direksi or FTO role on the SMMC server.",
+                "Khusus role Direksi atau Staff Management di server SMMC.",
+                "Only for the Direksi or Staff Management role on the SMMC server.",
               )}
             </small>
           </>

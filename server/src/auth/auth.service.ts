@@ -5,7 +5,14 @@ import {
   UnauthorizedException,
 } from "@nestjs/common";
 import type { Request, Response } from "express";
-import { cookie, hash, setCookie, token } from "../common/http.js";
+import {
+  cookie,
+  hash,
+  seal,
+  setCookie,
+  token,
+  unseal,
+} from "../common/http.js";
 import { env, required } from "../config.js";
 import { DatabaseService } from "../database/database.service.js";
 import { resolveRole } from "../policy.js";
@@ -21,6 +28,8 @@ export type Actor = {
 };
 export const SESSION_AGE = 8 * 3600000;
 export const OAUTH_AGE = 600000;
+// Role dibaca ulang dari Discord paling lama setiap 5 menit agar tidak kena rate limit.
+export const ROLE_AGE = 5 * 60000;
 const guestId = (key: string) => "guest:" + hash(key);
 @Injectable()
 export class AuthService {
@@ -34,7 +43,6 @@ export class AuthService {
       "DISCORD_CLIENT_SECRET",
       "DISCORD_DIREKSI_ROLE_ID",
       "DISCORD_STAFF_ROLE_ID",
-      "DISCORD_BOT_TOKEN",
       "DISCORD_REDIRECT_URI",
       "DISCORD_GUILD_ID",
     );
@@ -56,13 +64,21 @@ export class AuthService {
   }
   async createSession(code: string, oldKey: string) {
     const user = await this.discord.userFromCode(code);
+    const m = await this.discord.member(user.accessToken);
+    if (!m || this.role(m.roles) === "viewer")
+      throw new ForbiddenException(
+        "Login hanya untuk role Direksi atau Staff Management di server SMMC.",
+      );
     if (oldKey) await this.endSession(oldKey);
     const key = token();
     const sessions = await this.db.use(SessionModel);
     await sessions.create({
       key: hash(key),
       userId: user.id,
-      name: user.name,
+      name: m.nick || user.name,
+      roles: m.roles,
+      accessToken: seal(user.accessToken, key),
+      checkedAt: new Date(),
       expiresAt: new Date(Date.now() + SESSION_AGE),
     });
     return key;
@@ -71,7 +87,14 @@ export class AuthService {
     const sessions = await this.db.use(SessionModel);
     await sessions.deleteOne({ key: hash(key) });
   }
-  // Role diperiksa ulang ke Discord pada setiap permintaan.
+  private role(roles: string[]) {
+    return resolveRole(
+      roles,
+      env.DISCORD_DIREKSI_ROLE_ID || "",
+      env.DISCORD_STAFF_ROLE_ID || "",
+    );
+  }
+  // Pengguna yang keluar dari server, kehilangan role, atau mencabut izin langsung keluar.
   async member(req: Request) {
     const key = cookie(req, "smmc_session");
     if (!key) throw new UnauthorizedException();
@@ -81,20 +104,31 @@ export class AuthService {
       .lean();
     if (!s) throw new UnauthorizedException();
     required(
-      "DISCORD_BOT_TOKEN",
+      "DISCORD_GUILD_ID",
       "DISCORD_DIREKSI_ROLE_ID",
       "DISCORD_STAFF_ROLE_ID",
     );
-    const m = await this.discord.member(s.userId);
-    const role = m
-      ? resolveRole(
-          m.roles,
-          env.DISCORD_DIREKSI_ROLE_ID!,
-          env.DISCORD_STAFF_ROLE_ID!,
-          env.DISCORD_FTO_ROLE_ID || "",
-        )
-      : "viewer";
-    return { userId: s.userId, role, name: m?.nick || s.name };
+    let roles = s.roles;
+    if (Date.now() - s.checkedAt.getTime() > ROLE_AGE) {
+      const m = await this.discord
+        .member(unseal(s.accessToken, key))
+        .catch((e) => {
+          if (e instanceof UnauthorizedException) return null;
+          throw e;
+        });
+      roles = m?.roles ?? [];
+      if (m)
+        await sessions.updateOne(
+          { key: s.key },
+          { roles, checkedAt: new Date() },
+        );
+    }
+    const role = this.role(roles);
+    if (role === "viewer") {
+      await this.endSession(key);
+      throw new UnauthorizedException();
+    }
+    return { userId: s.userId, role, name: s.name };
   }
   // Portal terbuka untuk umum; pengunjung tanpa login dikenali lewat cookie tamu.
   async actor(req: Request): Promise<Actor> {

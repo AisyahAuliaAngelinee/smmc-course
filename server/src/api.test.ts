@@ -8,11 +8,24 @@ import { AppModule, secure } from "./app.module.js";
 import { DiscordService } from "./auth/discord.service.js";
 const ORIGIN = "http://localhost:3000";
 const messages: string[] = [];
-// Discord palsu: kode OAuth menjadi ID pengguna.
+const roles: Record<string, string[] | null> = {
+  boss: ["d"],
+  both: ["d", "s"],
+  outsider: null,
+  fto: ["f"],
+};
+// Discord palsu: kode OAuth menjadi ID pengguna sekaligus access token.
 const discord = {
   authorizeUrl: (state: string) => "https://discord.test/?state=" + state,
-  userFromCode: async (code: string) => ({ id: code, name: code }),
-  member: async (id: string) => ({ roles: id === "boss" ? ["d"] : ["s"] }),
+  userFromCode: async (code: string) => ({
+    id: code,
+    name: code,
+    accessToken: code,
+  }),
+  member: async (accessToken: string) => {
+    const r = accessToken in roles ? roles[accessToken] : ["s"];
+    return r && { roles: r };
+  },
   channel: async () => ({ guild_id: "g" }),
   sendMessage: async (_: string, content: string) => {
     messages.push(content);
@@ -33,7 +46,6 @@ before(async () => {
     DISCORD_GUILD_ID: "g",
     DISCORD_DIREKSI_ROLE_ID: "d",
     DISCORD_STAFF_ROLE_ID: "s",
-    DISCORD_FTO_ROLE_ID: "f",
     DISCORD_CHAT_OOC_CHANNEL_ID: "c",
   });
   const ref = await Test.createTestingModule({ imports: [AppModule] })
@@ -127,6 +139,40 @@ test("login, role, state sekali pakai, dan logout", async () => {
   );
   assert.equal((await boss("POST", "/logout")).status, 201);
   assert.equal((await boss("GET", "/me")).status, 401);
+});
+test("login hanya untuk Direksi atau Staff Management", async () => {
+  for (const user of ["boss", "both", "staf"])
+    assert.equal((await (await login(user))("GET", "/me")).status, 200);
+  for (const user of ["outsider", "fto"]) {
+    const b = browser();
+    const { location } = await b("GET", "/auth/discord");
+    const state = new URL(location).searchParams.get("state");
+    const done = await b("GET", `/auth/callback?code=${user}&state=${state}`);
+    assert.match(done.location, /login_error=Login\+hanya/);
+    assert.equal((await b("GET", "/me")).status, 401);
+  }
+});
+test("role dibaca ulang; token terenkripsi; role dicabut berarti keluar", async () => {
+  roles.temp = ["d"];
+  const b = await login("temp");
+  const { default: mongoose } = await import("mongoose");
+  const sessions = mongoose.connection.collection("sessions");
+  const saved = await sessions.findOne({ userId: "temp" });
+  assert.ok(saved && !JSON.stringify(saved.accessToken).includes("temp"));
+  const expire = () =>
+    sessions.updateOne(
+      { userId: "temp" },
+      { $set: { checkedAt: new Date(0) } },
+    );
+  await expire();
+  assert.equal((await b("GET", "/me")).json.role, "staff");
+  roles.temp = ["s"];
+  await expire();
+  assert.equal((await b("GET", "/me")).json.role, "staff");
+  roles.temp = [];
+  await expire();
+  assert.equal((await b("GET", "/me")).status, 401);
+  assert.equal(await sessions.countDocuments({ userId: "temp" }), 0);
 });
 test("appointment: kepemilikan, bentrok, dan keputusan", async () => {
   const guest = browser(),
@@ -223,23 +269,23 @@ test("pengajuan tamu dibatasi walau cookie dihapus", async () => {
   );
 });
 test("satu pengunjung maksimal tiga pengajuan menunggu", async () => {
-  const member = await login("m9");
+  const guest = browser();
   const { default: mongoose } = await import("mongoose");
   const send = async (n: number) => {
     // Lewati jeda 10 detik antarpengajuan.
     await mongoose.connection
       .collection<{ _id: string }>("limits")
-      .deleteOne({ _id: "appointment:m9" });
-    return (await member("POST", "/appointments", booking(day(n)))).status;
+      .deleteMany({ _id: /^appointment:guest/ });
+    return (await guest("POST", "/appointments", booking(day(n)))).status;
   };
   assert.deepEqual(
     [await send(30), await send(31), await send(32), await send(33)],
     [201, 201, 201, 429],
   );
 });
-test("agenda: hanya Diklat menerbitkan, kapasitas dijaga", async () => {
+test("agenda: Staff Management menerbitkan, tamu tidak, kapasitas dijaga", async () => {
   const boss = await login("boss"),
-    student = await login("murid"),
+    staff = await login("staf"),
     guest = browser();
   const event = {
     title: "Pelatihan BLS",
@@ -249,10 +295,9 @@ test("agenda: hanya Diklat menerbitkan, kapasitas dijaga", async () => {
     capacity: 1,
   };
   assert.equal((await guest("POST", "/events", event)).status, 401);
-  assert.equal((await student("POST", "/events", event)).status, 403);
-  const { json } = await boss("POST", "/events", event);
+  const { json } = await staff("POST", "/events", event);
   const joins = await Promise.all(
-    [guest, student].map((b) => b("POST", `/events/${json.id}/join`)),
+    [guest, browser()].map((b) => b("POST", `/events/${json.id}/join`)),
   );
   assert.deepEqual(joins.map((r) => r.status).sort(), [201, 409]);
   const [listed] = (await boss("GET", "/events")).json;
@@ -290,18 +335,17 @@ test("materi: hanya Diklat menambah, publik membaca", async () => {
   assert.equal(listed.title, item.title);
   assert.equal("createdBy" in listed, false);
 });
-test("pengumuman: hanya Diklat menerbitkan, publik membaca terbaru dulu", async () => {
+test("pengumuman: Direksi dan Staff Management menerbitkan, publik membaca terbaru dulu", async () => {
   const boss = await login("boss"),
-    member = await login("murid"),
+    staff = await login("staf"),
     guest = browser();
   const item = { title: "Pelatihan triase", content: "Pelatihan malam ini." };
   assert.equal((await guest("POST", "/announcements", item)).status, 401);
-  assert.equal((await member("POST", "/announcements", item)).status, 403);
   assert.equal(
     (await boss("POST", "/announcements", { ...item, content: "x" })).status,
     400,
   );
-  assert.equal((await boss("POST", "/announcements", item)).status, 201);
+  assert.equal((await staff("POST", "/announcements", item)).status, 201);
   assert.equal(
     (await boss("POST", "/announcements", { ...item, title: "Terbaru" }))
       .status,

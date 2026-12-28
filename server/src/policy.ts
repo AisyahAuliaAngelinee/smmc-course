@@ -1,14 +1,6 @@
-export function resolveRole(
-  roles: string[],
-  direksi: string,
-  staff: string,
-  fto: string,
-) {
+export function resolveRole(roles: string[], direksi: string, staff: string) {
   if (!direksi || !staff) return "viewer";
-  if (roles.includes(direksi)) return "staff";
-  if (roles.includes(staff))
-    return fto && roles.includes(fto) ? "staff" : "student";
-  return "viewer";
+  return roles.includes(direksi) || roles.includes(staff) ? "staff" : "viewer";
 }
 export function allowedTransition(
   role: string,

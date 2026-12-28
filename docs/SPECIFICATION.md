@@ -7,9 +7,8 @@ Portal pembelajaran GTA RP Rumah Sakit Satu Mimpi. Antarmuka tersedia dalam baha
 ## Pengguna dan akses
 
 - Tamu: semua fitur terbuka tanpa login (course, materi, appointment, calendar, anatomi, kanvas, hubungi Direksi). Dikenali lewat cookie tamu; hanya melihat dan membatalkan appointment miliknya di browser yang sama. Nama wajib diisi saat membuat appointment.
-- Murid: pengunjung yang login Discord tanpa hak pengelola; hak aksesnya sama dengan tamu.
-- FTO/Diklat: DIREKSI, atau Staff Management yang juga memiliki role FTO terkonfigurasi. Wajib login untuk menambah materi, menerbitkan agenda dan pengumuman, dan memutuskan appointment.
-- Role diperiksa ulang melalui Discord pada API portal. Tombol "Untuk Diklat" membuka halaman /login yang berisi login Discord dan tautan Hubungi Direksi; bila NEXT_PUBLIC_DEMO_MODE=true login hanya mengganti tampilan simulasi dan tidak memberikan otorisasi backend.
+- Diklat: DIREKSI atau Staff Management, dengan hak pengelola yang sama. Login ditolak bagi pengguna tanpa salah satu role tersebut. Wajib login untuk menambah materi, menerbitkan agenda dan pengumuman, dan memutuskan appointment.
+- Role dibaca saat login melalui izin guilds.members.read milik pengguna (tanpa bot) dan diperiksa ulang paling lama setiap 5 menit; pengguna yang kehilangan role otomatis keluar. Tombol "Untuk Diklat" membuka halaman /login yang berisi login Discord dan tautan Hubungi Direksi; bila NEXT_PUBLIC_DEMO_MODE=true login hanya mengganti tampilan simulasi dan tidak memberikan otorisasi backend.
 - Permohonan akses: form Nama / Role, bot mengirim ke channel chat-ooc dengan mention terbatas pada role DIREKSI. Maksimal satu permohonan per lima menit per pengunjung dan satu per 30 detik untuk seluruh portal. Form role merupakan permohonan, bukan pemberian hak akses.
 
 ## Modul
@@ -28,7 +27,7 @@ Setiap halaman memiliki alamat sendiri (misalnya `/course/trainee`), sehingga re
 
 Diakses melalui Mongoose; skema tiap koleksi berada di `server/src/**/*.model.ts`.
 
-materials (materi Diklat), announcements (pengumuman Diklat), events (kapasitas dan peserta, pendaftaran atomik), sessions (TTL 8 jam), oauth (TTL 10 menit), limits (TTL), appointments (unique partial index pada slot active). Session cookie HttpOnly, SameSite=Lax, Secure production; pemeriksaan Origin pada mutasi. OAuth state sekali pakai. Token bot/secret hanya di backend.
+materials (materi Diklat), announcements (pengumuman Diklat), events (kapasitas dan peserta, pendaftaran atomik), sessions (TTL 8 jam), oauth (TTL 10 menit), limits (TTL), appointments (unique partial index pada slot active). Session cookie HttpOnly, SameSite=Lax, Secure production; pemeriksaan Origin pada mutasi. OAuth state sekali pakai. Token bot/secret hanya di backend; access token Discord disimpan terenkripsi dengan kunci dari cookie sesi.
 
 ## API
 

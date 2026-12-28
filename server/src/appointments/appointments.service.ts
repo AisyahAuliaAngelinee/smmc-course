@@ -43,8 +43,8 @@ export class AppointmentsService {
     const appointments = await this.db.use(AppointmentModel);
     // Hanya anggota server dengan role yang langsung mengunci slot. Pengajuan tamu
     // baru mengunci slot saat disetujui, sehingga slot tidak dapat dihabiskan.
-    const trusted = ["staff", "student"].includes(actor.role);
-    if (actor.role !== "staff") {
+    const trusted = actor.role === "staff";
+    if (!trusted) {
       const today = new Date(Date.now() + 7 * 3600000)
         .toISOString()
         .slice(0, 10);
@@ -58,8 +58,6 @@ export class AppointmentsService {
           "Kamu masih punya 3 pengajuan yang menunggu keputusan.",
           429,
         );
-    }
-    if (!trusted) {
       const { mentor, date, time } = data;
       if (await appointments.exists({ mentor, date, time, active: true }))
         throw new ConflictException(SLOT_TAKEN);

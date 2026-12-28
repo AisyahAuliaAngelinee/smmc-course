@@ -2,12 +2,12 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { resolveRole, allowedTransition, futureDate } from "./policy.ts";
 test("portal fails closed without configured IDs", () =>
-  assert.equal(resolveRole(["d"], "", "s", "f"), "viewer"));
-test("Direksi manages, staff learns, FTO alone cannot enter", () => {
-  assert.equal(resolveRole(["d"], "d", "s", "f"), "staff");
-  assert.equal(resolveRole(["s"], "d", "s", "f"), "student");
-  assert.equal(resolveRole(["f"], "d", "s", "f"), "viewer");
-  assert.equal(resolveRole(["s", "f"], "d", "s", "f"), "staff");
+  assert.equal(resolveRole(["d"], "", "s"), "viewer"));
+test("Direksi and Staff Management manage, others cannot enter", () => {
+  assert.equal(resolveRole(["d"], "d", "s"), "staff");
+  assert.equal(resolveRole(["s"], "d", "s"), "staff");
+  assert.equal(resolveRole(["f"], "d", "s"), "viewer");
+  assert.equal(resolveRole(["d", "s"], "d", "s"), "staff");
 });
 test("students can only cancel their own appointment", () => {
   assert.equal(allowedTransition("student", true, "Disetujui"), false);

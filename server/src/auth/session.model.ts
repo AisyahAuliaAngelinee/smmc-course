@@ -3,6 +3,9 @@ export type Session = {
   key: string;
   userId: string;
   name: string;
+  roles: string[];
+  accessToken: string;
+  checkedAt: Date;
   expiresAt: Date;
 };
 const session = new Schema<Session>(
@@ -10,6 +13,10 @@ const session = new Schema<Session>(
     key: { type: String, required: true },
     userId: { type: String, required: true },
     name: { type: String, required: true },
+    roles: { type: [String], required: true },
+    // Terenkripsi; lihat seal() di common/http.ts.
+    accessToken: { type: String, required: true },
+    checkedAt: { type: Date, required: true },
     expiresAt: { type: Date, required: true },
   },
   { versionKey: false },
