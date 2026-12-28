@@ -1,10 +1,30 @@
 export type Text = { id: string; en: string };
 type Topic = Text & { guide?: string };
 const L = (id: string, en: string): Text => ({ id, en });
-export const courses = [
+// Alamat halaman portal selain halaman utama; sama dengan kunci menu di components/portal.
+export const pageIds = [
+  "announcement",
+  "course",
+  "appointment",
+  "anatomy-3d",
+  "calendar",
+];
+type Course = {
+  id: string;
+  title: Text;
+  category: Text;
+  desc: Text;
+  // Hanya jenjang karier yang memiliki rancangan jumlah materi dan durasi.
+  lessons?: number;
+  duration?: Text;
+  color: string;
+  icon: string;
+  topics: Topic[];
+};
+export const levels: Course[] = [
   {
     id: "trainee",
-    title: "Trainee",
+    title: L("Trainee", "Trainee"),
     category: L("Fondasi medis", "Medical foundations"),
     desc: L(
       "Langkah pertama menjadi tenaga medis yang profesional dan penuh empati.",
@@ -14,22 +34,29 @@ export const courses = [
     duration: L("2 jam 40 menit", "2 h 40 min"),
     color: "mint",
     icon: "stethoscope",
-    topics: <Topic[]>[
-      L("Orientasi Rumah Sakit Satu Mimpi", "Satu Mimpi Hospital orientation"),
-      L("Etika & komunikasi pasien", "Ethics & patient communication"),
+    topics: [
       {
-        ...L("Pembuatan kartu sehat", "Issuing a health card"),
+        ...L("Kartu Sehat", "Health Card"),
         guide: "card",
       },
       {
         ...L("Pembuatan surat kesehatan", "Issuing a health certificate"),
         guide: "letter",
       },
+      L("Mekanisme membangunkan pasien", "How to wake a patient"),
+      L(
+        "Basic Life Support, Vital Signs & GCS",
+        "Basic Life Support, Vital Signs & GCS",
+      ),
+      L(
+        "Langkah Trainee saat mendapat lemparan RP operasi",
+        "Trainee steps when handed a surgery RP",
+      ),
     ],
   },
   {
     id: "student",
-    title: "Medical Student",
+    title: L("Koas", "Co-ass"),
     category: L("Keterampilan klinis", "Clinical skills"),
     desc: L(
       "Bangun keterampilan pemeriksaan dan pemahaman dasar pelayanan pasien.",
@@ -39,7 +66,7 @@ export const courses = [
     duration: L("4 jam 15 menit", "4 h 15 min"),
     color: "blue",
     icon: "heart",
-    topics: <Topic[]>[
+    topics: [
       L("Anamnesis terstruktur", "Structured history taking"),
       L("Pengenalan pemeriksaan fisik", "Introduction to physical examination"),
       L("Dokumentasi pasien", "Patient documentation"),
@@ -48,7 +75,7 @@ export const courses = [
   },
   {
     id: "gp",
-    title: "General Practitioner",
+    title: L("Dokter Umum", "General Practitioner (GP)"),
     category: L("Praktik & penalaran", "Practice & reasoning"),
     desc: L(
       "Kembangkan penalaran klinis melalui diskusi kasus dan pembelajaran terarah.",
@@ -58,7 +85,7 @@ export const courses = [
     duration: L("6 jam 20 menit", "6 h 20 min"),
     color: "peach",
     icon: "clipboard",
-    topics: <Topic[]>[
+    topics: [
       L("Pendekatan kasus", "Case approach"),
       L("Komunikasi antar tim", "Team communication"),
       L("Penyusunan laporan", "Report writing"),
@@ -67,7 +94,7 @@ export const courses = [
   },
   {
     id: "specialist",
-    title: "Specialist",
+    title: L("Dokter Spesialis", "Specialist Physician"),
     category: L("Pembelajaran lanjutan", "Advanced learning"),
     desc: L(
       "Perdalam bidang pilihan dan bagikan pengetahuan bersama tim spesialis.",
@@ -77,7 +104,7 @@ export const courses = [
     duration: L("5 jam 30 menit", "5 h 30 min"),
     color: "lavender",
     icon: "brain",
-    topics: <Topic[]>[
+    topics: [
       L("Pemilihan bidang spesialis", "Choosing a specialty"),
       L("Forum kasus", "Case forum"),
       L("Mentoring", "Mentoring"),
@@ -85,15 +112,121 @@ export const courses = [
     ],
   },
 ];
-export const guides = [
+// Pengetahuan lintas jenjang; isi resminya diterbitkan Diklat sebagai materi.
+export const topicCourses: Course[] = [
+  {
+    id: "general",
+    title: L("Pembelajaran Umum", "General Learning"),
+    category: L("Dasar bersama", "Shared basics"),
+    desc: L(
+      "Pengetahuan dasar yang perlu dipahami semua anggota rumah sakit.",
+      "Basic knowledge every member of the hospital should understand.",
+    ),
+    color: "mint",
+    icon: "book",
+    topics: [
+      L("Pengenalan lingkungan rumah sakit", "Introduction to the hospital"),
+      L("Tata tertib saat duty", "Rules while on duty"),
+      L("Etika pelayanan pasien", "Patient service ethics"),
+    ],
+  },
+  {
+    id: "sop",
+    title: L("SOP", "SOP"),
+    category: L("Prosedur kerja", "Working procedures"),
+    desc: L(
+      "Prosedur operasional standar untuk pelayanan yang konsisten.",
+      "Standard operating procedures for consistent service.",
+    ),
+    color: "blue",
+    icon: "clipboard",
+    topics: [
+      { ...L("Kartu Sehat", "Health Card"), guide: "card" },
+      {
+        ...L("Pembuatan surat kesehatan", "Issuing a health certificate"),
+        guide: "letter",
+      },
+      L("SOP pelayanan lainnya", "Other service SOPs"),
+    ],
+  },
+  {
+    id: "uniforms",
+    title: L("Seragam", "Uniforms"),
+    category: L("Identitas profesional", "Professional identity"),
+    desc: L(
+      "Ketentuan seragam dan atribut saat bertugas.",
+      "Uniform and attribute rules while on duty.",
+    ),
+    color: "peach",
+    icon: "shirt",
+    topics: [
+      {
+        ...L("Katalog seragam duty", "Duty uniform catalogue"),
+        guide: "uniform",
+      },
+      L("Ketentuan seragam tiap jabatan", "Uniform rules for each position"),
+    ],
+  },
+  {
+    id: "pricing",
+    title: L("Regulasi Harga", "Pricing Regulations"),
+    category: L("Tarif & billing", "Rates & billing"),
+    desc: L(
+      "Ketentuan tarif layanan dan proses billing pasien.",
+      "Rules for service rates and patient billing.",
+    ),
+    color: "lavender",
+    icon: "price",
+    topics: [
+      L("Daftar tarif layanan", "Service rate list"),
+      L("Ketentuan billing pasien", "Patient billing rules"),
+    ],
+  },
+  {
+    id: "organization",
+    title: L("Struktur Organisasi", "Organizational Structure"),
+    category: L("Tim & jabatan", "Team & positions"),
+    desc: L(
+      "Susunan jabatan, tanggung jawab, dan jalur koordinasi.",
+      "Positions, responsibilities and lines of coordination.",
+    ),
+    color: "mint",
+    icon: "organization",
+    topics: [
+      L("Bagan struktur organisasi", "Organization chart"),
+      L(
+        "Tugas dan tanggung jawab jabatan",
+        "Duties and responsibilities of each position",
+      ),
+      L("Alur koordinasi", "Lines of coordination"),
+    ],
+  },
+];
+export const courses = [...levels, ...topicCourses];
+// Judul, penjelasan, dan alamat gambar langkah, misalnya "/assets/guides/kartu-01.png".
+type Step = [Text, Text, string?];
+export type Guide = {
+  id: string;
+  title: Text;
+  subtitle: Text;
+  icon: string;
+  steps: Step[];
+  // Bila diisi, panduan memiliki tab "Buat baru" dan "Update kartu".
+  updateSteps?: Step[];
+  // Langkah yang belum memiliki gambar menampilkan tempat gambar.
+  illustrated?: boolean;
+  extra?: Text;
+};
+export const guides: Guide[] = [
   {
     id: "card",
-    title: L("Pembuatan kartu sehat", "Issuing a health card"),
+    title: L("Kartu Sehat", "Health Card"),
     subtitle: L(
       "Identitas, verifikasi, dan billing",
       "Identity, verification and billing",
     ),
     icon: "card",
+    illustrated: true,
     steps: [
       [
         L("Verifikasi identitas", "Verify identity"),
@@ -142,10 +275,58 @@ export const guides = [
         ),
       ],
     ],
-    extra: L(
-      "Perpanjangan: minta kartu sehat lama → Manage Kartu → cari nama pasien → atur masa berlaku 14 hari → perbarui foto jika diperlukan → Buat → verifikasi pasien → billing.",
-      "Renewal: ask for the old health card → Manage Kartu → find the patient's name → set 14-day validity → update the photo if needed → Buat (Create) → patient verification → billing.",
-    ),
+    updateSteps: [
+      [
+        L("Minta kartu lama", "Ask for the old card"),
+        L(
+          "Minta pasien menyerahkan kartu sehat lama.",
+          "Ask the patient for their old health card.",
+        ),
+      ],
+      [
+        L("Buka Manage Kartu", "Open Manage Kartu"),
+        L(
+          "Pilih menu “Manage Kartu”.",
+          "Choose the “Manage Kartu” (Manage Cards) menu.",
+        ),
+      ],
+      [
+        L("Cari pasien", "Find the patient"),
+        L("Cari nama pasien.", "Search for the patient's name."),
+      ],
+      [
+        L("Atur masa berlaku", "Set the validity period"),
+        L(
+          "Sesuaikan tanggal masa berlaku selama 14 hari.",
+          "Set the validity to 14 days.",
+        ),
+      ],
+      [
+        L("Perbarui foto", "Update the photo"),
+        L(
+          "Perbarui foto pasien jika diperlukan.",
+          "Update the patient's photo if needed.",
+        ),
+      ],
+      [
+        L("Simpan kartu", "Save the card"),
+        L("Klik “Buat”.", "Click “Buat” (Create)."),
+      ],
+      [
+        L("Verifikasi oleh pasien", "Patient verification"),
+        L(
+          "Minta pasien mengecek kembali kartu dan pastikan data benar.",
+          "Ask the patient to double-check the card and confirm the details are correct.",
+        ),
+      ],
+      [
+        L("Billing", "Billing"),
+        L(
+          "Lakukan billing setelah kartu diverifikasi.",
+          "Bill the patient once the card has been verified.",
+        ),
+      ],
+    ],
   },
   {
     id: "letter",
@@ -256,14 +437,14 @@ export const guides = [
       [
         L("Ruang informasi Diklat", "Diklat information room"),
         L(
-          "Pengumuman pelatihan, materi, dan kegiatan akan diterbitkan oleh tim Diklat.",
-          "Training, material and activity announcements will be published by the Diklat team.",
+          "Pengumuman pelatihan, materi, dan kegiatan diterbitkan oleh tim Diklat.",
+          "Training, material and activity announcements are published by the Diklat team.",
         ),
       ],
     ],
     extra: L(
-      "Belum ada berita resmi yang diterbitkan.",
-      "No official news has been published yet.",
+      "Buka menu Pengumuman di sidebar untuk membaca informasi terbaru.",
+      "Open Announcements in the sidebar to read the latest information.",
     ),
   },
 ];
@@ -322,6 +503,7 @@ export const values: Record<string, string> = {
 };
 export const serverMessages: Record<string, string> = {
   "Agenda tidak ditemukan": "Event not found",
+  "Appointment gagal diperbarui": "Could not update the appointment",
   "Appointment sudah diproses": "This appointment has already been processed",
   "Appointment telah diperbarui": "This appointment has already been updated",
   "Channel bukan bagian dari server SMMC":
@@ -344,10 +526,17 @@ export const serverMessages: Record<string, string> = {
   "OAuth state tidak valid": "The login session is invalid",
   "Origin tidak diizinkan": "Origin not allowed",
   "Pendaftaran sudah ditutup": "Registration is closed",
+  "Pengumuman gagal disimpan": "Could not save the announcement",
   "Pilih jam bulat pada tanggal mendatang, maksimal satu tahun.":
     "Choose a full hour on a future date, up to one year ahead.",
   "Pilih jam bulat pada tanggal mendatang.":
     "Choose a full hour on a future date.",
+  "Kamu tidak dapat mengubah appointment ini.":
+    "You cannot change this appointment.",
+  "Kamu masih punya 3 pengajuan yang menunggu keputusan.":
+    "You still have 3 requests awaiting a decision.",
+  "Pengajuan tamu sedang penuh. Coba lagi nanti.":
+    "Guest requests are full for now. Please try again later.",
   "Slot mentor sudah dipesan. Pilih waktu lain.":
     "This mentor slot is already booked. Choose another time.",
   "Sudah terdaftar atau kapasitas penuh":
