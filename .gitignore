@@ -12,3 +12,4 @@ vendor/
 *.tsbuildinfo
 package-lock.json
 client/public/anatomy/
+atlas-credentials.env
