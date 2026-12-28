@@ -817,7 +817,7 @@ export default function Portal() {
 												"Initial curriculum · Awaiting publication by Diklat",
 											)}
 										</span>
-										<div className="course-grid topics">
+										<div className="module-grid large">
 											{activeCourse.topics.map((t, i) => (
 												<ModuleCard
 													key={t.id}

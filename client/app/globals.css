@@ -1119,8 +1119,36 @@ td small {
   color: var(--muted);
   font-size: 11px;
 }
-.course-detail .course-grid {
+/* Kartu modul mengisi seluruh lebar dan sisa tinggi halaman. */
+.page-content:has(> .course-detail) {
+  display: flex;
+  flex-direction: column;
+}
+.course-detail {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+.module-grid {
+  flex: 1;
+  width: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 17px;
   margin: 20px 0;
+}
+/* Paling banyak tiga kartu per baris. */
+.module-grid .course-card {
+  flex: 1 1 max(300px, calc(33.33% - 17px));
+}
+/* Empat modul tampil dua-dua, bukan tiga dan satu. */
+.module-grid > :first-child:nth-last-child(4),
+.module-grid > :first-child:nth-last-child(4) ~ * {
+  flex-basis: calc(50% - 17px);
+}
+.module-grid .course-art {
+  flex: 1 0 180px;
 }
 .whiteboard {
   height: 65vh;
@@ -1407,6 +1435,9 @@ td small {
   }
   .large .course-art {
     height: 180px;
+  }
+  .module-grid > .course-card.course-card {
+    flex-basis: 100%;
   }
   .toolbar {
     flex-wrap: wrap;

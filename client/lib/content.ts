@@ -36,11 +36,11 @@ export const levels: Course[] = [
     icon: "stethoscope",
     topics: [
       {
-        ...L("Kartu Sehat", "Health Card"),
+        ...L("Kartu Kesehatan", "Health Card"),
         guide: "card",
       },
       {
-        ...L("Pembuatan surat kesehatan", "Issuing a health certificate"),
+        ...L("Surat Kesehatan", "Health Certificate"),
         guide: "letter",
       },
       {
@@ -144,9 +144,9 @@ export const topicCourses: Course[] = [
     color: "blue",
     icon: "clipboard",
     topics: [
-      { ...L("Kartu Sehat", "Health Card"), guide: "card" },
+      { ...L("Kartu Kesehatan", "Health Card"), guide: "card" },
       {
-        ...L("Pembuatan surat kesehatan", "Issuing a health certificate"),
+        ...L("Surat Kesehatan", "Health Certificate"),
         guide: "letter",
       },
       L("SOP pelayanan lainnya", "Other service SOPs"),
@@ -224,7 +224,7 @@ export type Guide = {
 export const guides: Guide[] = [
   {
     id: "card",
-    title: L("Kartu Sehat", "Health Card"),
+    title: L("Kartu Kesehatan", "Health Card"),
     subtitle: L(
       "Identitas, verifikasi, dan billing",
       "Identity, verification and billing",
@@ -341,6 +341,7 @@ export const guides: Guide[] = [
     title: L("Mekanisme Penanganan Pasien", "Patient Handling Mechanics"),
     subtitle: L("Revive dan treatment", "Revive and treatment"),
     icon: "heart",
+    illustrated: true,
     stepsLabel: L("Revive", "Revive"),
     steps: [
       [
@@ -370,7 +371,7 @@ export const guides: Guide[] = [
   },
   {
     id: "letter",
-    title: L("Pembuatan surat kesehatan", "Issuing a health certificate"),
+    title: L("Surat Kesehatan", "Health Certificate"),
     subtitle: L(
       "Panduan pemeriksaan hingga dokumen",
       "From examination to document",
@@ -381,7 +382,7 @@ export const guides: Guide[] = [
       [
         L("Registrasi pasien", "Patient registration"),
         L(
-          "Website Utama → Loket Pelayanan → Pembuatan Surat Kesehatan. Lampirkan kartu sehat dan verifikasi data pasien.",
+          "Website Utama → Loket Pelayanan → Pembuatan Surat Kesehatan. Lampirkan kartu kesehatan dan verifikasi data pasien.",
           "Main website → Loket Pelayanan (Service Counter) → Pembuatan Surat Kesehatan (Health Certificate). Attach the health card and verify the patient's details.",
         ),
       ],
