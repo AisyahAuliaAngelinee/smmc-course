@@ -1426,10 +1426,11 @@ td small {
   color: var(--muted);
   font-weight: 500;
 }
-:is(.section-toggle, .guide-tabs button) svg {
+:is(.section-toggle, .step-toggle, .guide-tabs button) svg {
   transition: transform 0.2s;
 }
-:is(.section-toggle, .guide-tabs button)[aria-expanded="false"] svg {
+:is(.section-toggle, .step-toggle, .guide-tabs button)[aria-expanded="false"]
+  svg {
   transform: rotate(-90deg);
 }
 .section-editor:has(> [hidden]) {
@@ -2714,6 +2715,30 @@ td small {
   width: 1%;
   white-space: nowrap;
 }
+.announcement-table .excerpt {
+  max-width: 300px;
+  overflow: hidden;
+  color: var(--muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.table-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.step-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  text-align: left;
+}
 .announcement-table .card-menu {
   position: static;
 }
@@ -2729,7 +2754,7 @@ td small {
   background: none;
   font-weight: 650;
   text-align: left;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 .row-title:hover {
   color: var(--green);
@@ -2777,10 +2802,16 @@ td small {
     max-height: 190px;
   }
   .announcement-table :is(th, td) {
-    padding: 12px 10px;
+    padding: 12px 8px;
   }
   .announcement-table time {
     white-space: normal;
+  }
+  .announcement-table .excerpt {
+    max-width: 76px;
+  }
+  .table-actions .button span {
+    display: none;
   }
 }
 /* Mode gelap */

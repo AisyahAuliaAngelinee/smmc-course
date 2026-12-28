@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
-import { ArrowRight, Plus } from "lucide-react";
+import { ArrowRight, Eye, Plus } from "lucide-react";
 import { toast } from "sonner";
 import { AnnouncementDialog } from "./announcement-spotlight";
 import { ActionMenu } from "./card-tools";
@@ -126,8 +126,9 @@ export default function Announcements({
                 </th>
               )}
               <th>{tr("Judul", "Title")}</th>
+              <th>{tr("Deskripsi", "Description")}</th>
               <th>{tr("Dibuat", "Created at")}</th>
-              {staff && <th className="narrow">{tr("Aksi", "Action")}</th>}
+              <th className="narrow">{tr("Aksi", "Action")}</th>
             </tr>
           </thead>
           <tbody>
@@ -153,18 +154,28 @@ export default function Announcements({
                     {a.title}
                   </button>
                 </td>
+                <td className="excerpt">{a.content || "—"}</td>
                 <td>
                   <time dateTime={a.createdAt}>{announcedAt(a, locale)}</time>
                 </td>
-                {staff && (
-                  <td className="narrow">
-                    <ActionMenu
-                      title={a.title}
-                      onEdit={() => setForm(a)}
-                      onDelete={() => remove([a.id])}
-                    />
-                  </td>
-                )}
+                <td className="narrow">
+                  <div className="table-actions">
+                    <button
+                      className="button button-sm secondary"
+                      aria-label={`Detail ${a.title}`}
+                      onClick={() => setReading(a)}
+                    >
+                      <Eye size={15} /> <span>Detail</span>
+                    </button>
+                    {staff && (
+                      <ActionMenu
+                        title={a.title}
+                        onEdit={() => setForm(a)}
+                        onDelete={() => remove([a.id])}
+                      />
+                    )}
+                  </div>
+                </td>
               </tr>
             ))}
           </tbody>

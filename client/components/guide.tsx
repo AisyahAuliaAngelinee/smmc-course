@@ -24,7 +24,9 @@ const highlightExpired = (text: string) =>
 export default function Guide({ module }: { module: Module }) {
   const { tr } = usePreferences();
   const [tab, setTab] = useState(0),
-    [closed, setClosed] = useState(false);
+    [closed, setClosed] = useState(false),
+    // Langkah yang dilipat, sebagai "tab-langkah".
+    [folded, setFolded] = useState<string[]>([]);
   const { sections, content, link, guide, files = [] } = module;
   const steps = (sections[tab] || sections[0])?.steps || [];
   return (
@@ -67,31 +69,57 @@ export default function Guide({ module }: { module: Module }) {
       )}
       {steps.length > 0 && !closed && (
         <div className="steps">
-          {steps.map(({ title, text, image }, i) => (
-            <div className="step" key={tab + "-" + i}>
-              <span>{i + 1}</span>
-              <div>
-                <h4>{title}</h4>
-                <p>{highlightExpired(text)}</p>
-                {image ? (
-                  <img
-                    className="step-image"
-                    src={image}
-                    alt={title}
-                    loading="lazy"
-                    referrerPolicy="no-referrer"
-                  />
-                ) : (
-                  guide?.illustrated && (
-                    <div className="step-image pending">
-                      <ImageIcon size={22} />
-                      {tr("Gambar menyusul", "Image coming soon")}
-                    </div>
-                  )
-                )}
+          {steps.map(({ title, text, image }, i) => {
+            const key = tab + "-" + i,
+              open = !folded.includes(key),
+              illustrated = image || guide?.illustrated;
+            return (
+              <div className="step" key={key}>
+                <span>{i + 1}</span>
+                <div>
+                  <h4>
+                    {text || illustrated ? (
+                      <button
+                        className="step-toggle"
+                        aria-expanded={open}
+                        onClick={() =>
+                          setFolded(
+                            open
+                              ? [...folded, key]
+                              : folded.filter((k) => k !== key),
+                          )
+                        }
+                      >
+                        {title}
+                        <ChevronDown size={15} />
+                      </button>
+                    ) : (
+                      title
+                    )}
+                  </h4>
+                  <div hidden={!open}>
+                    <p>{highlightExpired(text)}</p>
+                    {image ? (
+                      <img
+                        className="step-image"
+                        src={image}
+                        alt={title}
+                        loading="lazy"
+                        referrerPolicy="no-referrer"
+                      />
+                    ) : (
+                      illustrated && (
+                        <div className="step-image pending">
+                          <ImageIcon size={22} />
+                          {tr("Gambar menyusul", "Image coming soon")}
+                        </div>
+                      )
+                    )}
+                  </div>
+                </div>
               </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       )}
       {guide && content && <div className="info-box">{content}</div>}

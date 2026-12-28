@@ -19,7 +19,9 @@ Portal pembelajaran GTA RP Rumah Sakit Satu Mimpi. Antarmuka tersedia dalam baha
 4. Calendar: tampilan bulanan event, navigasi bulan. Diklat dapat menerbitkan, mengubah, dan menghapus event dengan deskripsi opsional, jam dan menit bebas, ikon, dan warna sendiri, lewat tombol Buat event atau tombol + pada tanggal. Event dibuka dalam popup berisi hitung mundur, tautan ke Google Calendar, dan navigasi ke event lain. Pendaftaran peserta tidak ditampilkan; API-nya tetap ada.
 5. Anatomy: iframe viewer Human Atlas 3D dari URL terkonfigurasi. Skrip integrasi menyalin hasil build upstream beserta atribusi. Aset belum tersedia sampai proses unduh/build selesai. Teks viewer diterjemahkan di iframe mengikuti bahasa portal selama viewer berada di origin yang sama; nama struktur memakai istilah Inggris/Latin.
 6. Kanvas (tombolnya disembunyikan sementara lewat client/lib/features.ts): Excalidraw (MIT), gambar bebas, objek, teks, impor/ekspor; penyimpanan browser. Belum kolaboratif atau tersimpan MongoDB.
-7. Pengumuman: menu di sidebar; Diklat menerbitkan judul dan isi yang langsung terlihat oleh semua pengunjung, terbaru lebih dulu. Halamannya berupa tabel (judul, waktu dibuat, serta checkbox dan menu Ubah/Hapus bagi Diklat). Overview menampilkan sorotan pengumuman di bagian paling atas; semua pengumuman dapat dibuka dari sana.
+7. Pengumuman: menu di sidebar; Diklat menerbitkan judul dan isi yang langsung terlihat oleh semua pengunjung, terbaru lebih dulu. Halamannya berupa tabel (judul, deskripsi singkat, waktu dibuat, tombol Detail, serta checkbox dan menu Ubah/Hapus bagi Diklat). Overview menampilkan sorotan pengumuman di bagian paling atas; semua pengumuman dapat dibuka dari sana.
+
+Tab dan setiap langkah panduan dapat dilipat, baik saat dibaca maupun di form materi.
 
 Hasil setiap tindakan tambah, ubah, hapus, login, dan logout muncul sebagai pemberitahuan di kanan bawah.
 

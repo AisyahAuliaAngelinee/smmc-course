@@ -14,9 +14,13 @@ import { Select } from "./ui/select";
 import { usePreferences } from "@/lib/preferences";
 const MAX_SECTIONS = 4,
   MAX_STEPS = 30;
-const emptyStep = (): MaterialStep => ({ title: "", text: "" });
-// Tab yang dilipat hanya menyembunyikan isinya di form ini.
-type DraftSection = Section & { closed?: boolean };
+// Tab dan langkah yang dilipat hanya menyembunyikan isinya di form ini.
+type DraftStep = MaterialStep & { closed?: boolean };
+type DraftSection = Omit<Section, "steps"> & {
+  steps: DraftStep[];
+  closed?: boolean;
+};
+const emptyStep = (): DraftStep => ({ title: "", text: "" });
 const emptySection = (): DraftSection => ({ label: "", steps: [emptyStep()] });
 export type MaterialData = {
   courseId: string;
@@ -54,7 +58,7 @@ export default function MaterialForm({
     setSections((all) =>
       all.map((s, i) => (i === index ? { ...s, ...change } : s)),
     );
-  function updateStep(s: number, index: number, change: Partial<MaterialStep>) {
+  function updateStep(s: number, index: number, change: Partial<DraftStep>) {
     // Memakai isi terbaru karena unggahan bisa selesai setelah teks lain diketik.
     setSections((all) =>
       all.map((section, n) =>
@@ -79,13 +83,17 @@ export default function MaterialForm({
     [steps[index - 1], steps[index]] = [steps[index], steps[index - 1]];
     updateSection(s, { steps });
   }
-  // Browser tidak bisa menyorot isian wajib yang tersembunyi, jadi tabnya dibuka dulu.
+  // Browser tidak bisa menyorot isian wajib yang tersembunyi, jadi tab dan langkahnya dibuka dulu.
   function reveal(e: React.FormEvent<HTMLFormElement>) {
     const field = e.target as HTMLInputElement;
-    const index = field.closest<HTMLElement>("[data-section]")?.dataset.section;
-    if (!index || !sections[Number(index)]?.closed) return;
+    const s = Number(
+        field.closest<HTMLElement>("[data-section]")?.dataset.section ?? -1,
+      ),
+      i = Number(field.closest<HTMLElement>("[data-step]")?.dataset.step ?? -1);
+    if (!sections[s]?.closed && !sections[s]?.steps[i]?.closed) return;
     e.preventDefault();
-    updateSection(Number(index), { closed: false });
+    updateSection(s, { closed: false });
+    updateStep(s, i, { closed: false });
     setTimeout(() => field.reportValidity());
   }
   function submit(e: React.FormEvent<HTMLFormElement>) {
@@ -211,11 +219,20 @@ export default function MaterialForm({
               </label>
             )}
             {section.steps.map((step, i) => (
-              <div className="step-editor" key={i}>
+              <div className="step-editor" key={i} data-step={i}>
                 <div className="step-editor-head">
-                  <strong>
-                    {tr("Langkah", "Step")} {i + 1}
-                  </strong>
+                  <button
+                    type="button"
+                    className="section-toggle"
+                    aria-expanded={!step.closed}
+                    onClick={() => updateStep(s, i, { closed: !step.closed })}
+                  >
+                    <ChevronDown size={15} />
+                    <span>
+                      {tr("Langkah", "Step")} {i + 1}
+                      {step.closed && step.title && ": " + step.title}
+                    </span>
+                  </button>
                   <div className="inline-actions">
                     {i > 0 && (
                       <button
@@ -238,34 +255,38 @@ export default function MaterialForm({
                     </button>
                   </div>
                 </div>
-                <label>
-                  {tr("Judul langkah", "Step title")}
-                  <input
-                    value={step.title}
-                    onChange={(e) =>
-                      updateStep(s, i, { title: e.target.value })
+                <div hidden={step.closed}>
+                  <label>
+                    {tr("Judul langkah", "Step title")}
+                    <input
+                      value={step.title}
+                      onChange={(e) =>
+                        updateStep(s, i, { title: e.target.value })
+                      }
+                      required
+                      maxLength={120}
+                    />
+                  </label>
+                  <label>
+                    {tr("Penjelasan", "Explanation")}
+                    <textarea
+                      value={step.text}
+                      onChange={(e) =>
+                        updateStep(s, i, { text: e.target.value })
+                      }
+                      maxLength={2000}
+                      rows={2}
+                    />
+                  </label>
+                  <ImageInput
+                    label={`${i + 1}`}
+                    value={step.image || ""}
+                    onChange={(image) => updateStep(s, i, { image })}
+                    onUploading={(active) =>
+                      setUploads((n) => n + (active ? 1 : -1))
                     }
-                    required
-                    maxLength={120}
                   />
-                </label>
-                <label>
-                  {tr("Penjelasan", "Explanation")}
-                  <textarea
-                    value={step.text}
-                    onChange={(e) => updateStep(s, i, { text: e.target.value })}
-                    maxLength={2000}
-                    rows={2}
-                  />
-                </label>
-                <ImageInput
-                  label={`${i + 1}`}
-                  value={step.image || ""}
-                  onChange={(image) => updateStep(s, i, { image })}
-                  onUploading={(active) =>
-                    setUploads((n) => n + (active ? 1 : -1))
-                  }
-                />
+                </div>
               </div>
             ))}
             <div className="inline-actions">
