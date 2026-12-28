@@ -62,7 +62,8 @@ export class AuthController {
   }
   @Get("me") async me(@Req() req: Request) {
     const m = await this.auth.member(req);
-    return { id: m.userId, name: m.name, role: m.role };
+    const { userId: id, name, role, title, avatar } = m;
+    return { id, name, role, title, avatar };
   }
   @Post("logout") async logout(@Req() req: Request, @Res() res: Response) {
     await this.auth.endSession(cookie(req, "smmc_session"));

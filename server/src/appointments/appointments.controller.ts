@@ -2,11 +2,13 @@ import {
   BadRequestException,
   Body,
   Controller,
+  Delete,
   Get,
   Inject,
   Param,
   Patch,
   Post,
+  Put,
   Req,
   Res,
 } from "@nestjs/common";
@@ -14,7 +16,11 @@ import type { Request, Response } from "express";
 import { AuthService } from "../auth/auth.service.js";
 import { validate } from "../common/http.js";
 import { futureDate } from "../policy.js";
-import { appointmentInput, statusInput } from "./appointment.model.js";
+import {
+  appointmentEdit,
+  appointmentInput,
+  statusInput,
+} from "./appointment.model.js";
 import { AppointmentsService } from "./appointments.service.js";
 @Controller("api/appointments")
 export class AppointmentsController {
@@ -46,6 +52,20 @@ export class AppointmentsController {
     const actor = await this.auth.actor(req);
     const { status } = validate(statusInput, body);
     await this.appointments.decide(actor, id, status);
+    return { ok: true };
+  }
+  @Put(":id") async edit(
+    @Req() req: Request,
+    @Param("id") id: string,
+    @Body() body: unknown,
+  ) {
+    const actor = await this.auth.diklat(req);
+    await this.appointments.edit(actor, id, validate(appointmentEdit, body));
+    return { ok: true };
+  }
+  @Delete(":id") async remove(@Req() req: Request, @Param("id") id: string) {
+    await this.auth.diklat(req);
+    await this.appointments.remove(id);
     return { ok: true };
   }
 }

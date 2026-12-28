@@ -8,6 +8,8 @@ import {
   Users,
 } from "lucide-react";
 import { Dialog } from "./ui/dialog";
+import ManageActions from "./manage-actions";
+import { api } from "@/lib/api";
 import type { Appointment } from "@/lib/content";
 import { usePreferences } from "@/lib/preferences";
 export type Event = {
@@ -42,7 +44,8 @@ export default function Calendar({
       new Date(new Date().getFullYear(), new Date().getMonth(), 1),
     ),
     [events, setEvents] = useState<Event[]>([]),
-    [open, setOpen] = useState(false),
+    // "new" untuk agenda baru, atau agenda yang sedang diubah.
+    [form, setForm] = useState<Event | "new" | null>(null),
     [selected, setSelected] = useState<Event | null>(null),
     [message, setMessage] = useState(""),
     [loadFailed, setLoadFailed] = useState(false),
@@ -52,37 +55,51 @@ export default function Calendar({
       .then(setEvents)
       .catch(() => setLoadFailed(true));
   }, [demo]);
+  const draft = form === "new" ? null : form;
   function save(list: Event[]) {
     setEvents(list);
     if (demo) localStorage.setItem("smmc-events", JSON.stringify(list));
   }
-  async function create(e: React.FormEvent<HTMLFormElement>) {
+  async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setBusy(true);
     setMessage("");
     const f = Object.fromEntries(new FormData(e.currentTarget));
     const data = { ...f, capacity: Number(f.capacity) };
     try {
-      if (new Date(`${f.date}T${f.time}:00+07:00`).getTime() <= Date.now())
+      const moved = f.date !== draft?.date || f.time !== draft?.time;
+      if (
+        moved &&
+        new Date(`${f.date}T${f.time}:00+07:00`).getTime() <= Date.now()
+      )
         throw Error(tr("Pilih jadwal mendatang.", "Choose a future time."));
-      let event = { ...data, id: crypto.randomUUID() } as Event;
-      if (!demo) {
-        const r = await fetch("/api/events", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(data),
-        });
-        if (!r.ok)
-          throw Error(te((await r.json()).message || "Agenda gagal dibuat"));
-        event = { ...(await r.json()), registeredCount: 0 };
+      if (draft) {
+        if (!demo) await api("PUT", "/events/" + draft.id, data);
+        save(events.map((x) => (x.id === draft.id ? { ...x, ...data } : x)));
+        setMessage(tr("Agenda diperbarui.", "Event updated."));
+      } else {
+        const event = demo
+          ? { ...data, id: crypto.randomUUID() }
+          : { ...(await api("POST", "/events", data)), registeredCount: 0 };
+        save([...events, event as Event]);
+        setMessage(tr("Agenda berhasil diterbitkan.", "Event published."));
       }
-      save([...events, event]);
-      setOpen(false);
-      setMessage(tr("Agenda berhasil diterbitkan.", "Event published."));
+      setForm(null);
+      setSelected(null);
     } catch (e) {
-      setMessage((e as Error).message);
+      setMessage(te((e as Error).message));
     } finally {
       setBusy(false);
+    }
+  }
+  async function remove(id: string) {
+    try {
+      if (!demo) await api("DELETE", "/events/" + id);
+      save(events.filter((e) => e.id !== id));
+      setSelected(null);
+      setMessage(tr("Agenda dihapus.", "Event deleted."));
+    } catch (e) {
+      setMessage(te((e as Error).message));
     }
   }
   async function join() {
@@ -135,7 +152,7 @@ export default function Calendar({
             <button
               onClick={() => {
                 setMessage("");
-                setOpen(true);
+                setForm("new");
               }}
             >
               <Plus size={15} /> {tr("Agenda baru", "New event")}
@@ -240,28 +257,36 @@ export default function Calendar({
       </p>
       <Dialog
         title={
-          open
-            ? tr("Terbitkan agenda", "Publish event")
+          form
+            ? draft
+              ? tr("Ubah agenda", "Edit event")
+              : tr("Terbitkan agenda", "Publish event")
             : selected?.title || "Agenda"
         }
-        open={open || !!selected}
+        open={!!form || !!selected}
         onOpenChange={(v) => {
           if (!v) {
-            setOpen(false);
+            setForm(null);
             setSelected(null);
           }
         }}
       >
-        {open ? (
-          <form onSubmit={create}>
+        {form ? (
+          <form onSubmit={submit}>
             <label>
               {tr("Judul agenda", "Event title")}
-              <input name="title" required minLength={3} maxLength={120} />
+              <input
+                name="title"
+                defaultValue={draft?.title}
+                required
+                minLength={3}
+                maxLength={120}
+              />
             </label>
             <div className="form-grid">
               <label>
                 {tr("Jenis", "Type")}
-                <select name="type">
+                <select name="type" defaultValue={draft?.type}>
                   <option value="Pelatihan">{tv("Pelatihan")}</option>
                   <option value="Pendaftaran calon baru">
                     {tv("Pendaftaran calon baru")}
@@ -276,27 +301,50 @@ export default function Calendar({
                   type="number"
                   min="1"
                   max="200"
-                  defaultValue="20"
+                  defaultValue={draft?.capacity ?? 20}
                   required
                 />
               </label>
               <label>
                 {tr("Tanggal", "Date")}
-                <input name="date" type="date" required />
+                <input
+                  name="date"
+                  type="date"
+                  defaultValue={draft?.date}
+                  required
+                />
               </label>
               <label>
                 {tr("Waktu WIB", "Time (WIB)")}
-                <input name="time" type="time" step="3600" required />
+                <input
+                  name="time"
+                  type="time"
+                  step="3600"
+                  defaultValue={draft?.time}
+                  required
+                />
               </label>
             </div>
             <button className="button" disabled={busy}>
-              {tr("Terbitkan agenda", "Publish event")}{" "}
+              {draft
+                ? tr("Simpan perubahan", "Save changes")
+                : tr("Terbitkan agenda", "Publish event")}{" "}
               <CalendarDays size={16} />
             </button>
           </form>
         ) : (
           selected && (
             <>
+              {staff && (
+                <ManageActions
+                  label={selected.title}
+                  onEdit={() => {
+                    setMessage("");
+                    setForm(selected);
+                  }}
+                  onDelete={() => remove(selected.id)}
+                />
+              )}
               <p className="modal-intro">
                 {tv(selected.type)} · {selected.date} · {selected.time} WIB
               </p>

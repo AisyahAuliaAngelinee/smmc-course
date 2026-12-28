@@ -57,7 +57,7 @@ Bot hanya diperlukan untuk Hubungi Direksi dan harus diundang oleh admin server.
 
 ## Akses
 
-Semua fitur dapat dipakai tanpa login. Login Discord sebagai Diklat (role DIREKSI atau Staff Management) wajib untuk menambah materi, menerbitkan agenda, dan memutuskan appointment. Pada mode demo, login di halaman `/login` hanya simulasi dan tidak memerlukan akun Discord.
+Semua fitur dapat dipakai tanpa login. Login Discord sebagai Diklat (role DIREKSI atau Staff Management) wajib untuk membuat, mengubah, dan menghapus materi, pengumuman, agenda, dan appointment. Nama, foto, dan role yang tampil mengikuti profil pengguna di server Discord. Pada mode demo, login di halaman `/login` hanya simulasi dan tidak memerlukan akun Discord.
 
 ## Anatomi
 
@@ -113,4 +113,4 @@ Identitas font referensi tidak diketahui; digunakan padanan Manrope/DM Sans. Sel
 
 ## Status environment pengerjaan
 
-Dependency client dan server terpasang dengan pnpm (pnpm-lock.yaml per folder). Typecheck client, typecheck server, dan 18 pengujian (kebijakan dan API) lulus. Preview localhost di browser, login Discord nyata, koneksi MongoDB Atlas, dan aset Human Atlas 3D belum diverifikasi. Buka portal melalui http://localhost:3000, bukan 127.0.0.1, agar sesuai dengan CLIENT_ORIGIN dan redirect URI Discord. File .env lokal tidak diunggah ke GitHub.
+Dependency client dan server terpasang dengan pnpm (pnpm-lock.yaml per folder). Typecheck client, typecheck server, dan 23 pengujian (kebijakan dan API) lulus. Preview localhost di browser, login Discord nyata, koneksi MongoDB Atlas, dan aset Human Atlas 3D belum diverifikasi. Buka portal melalui http://localhost:3000, bukan 127.0.0.1, agar sesuai dengan CLIENT_ORIGIN dan redirect URI Discord. File .env lokal tidak diunggah ke GitHub.

@@ -17,6 +17,14 @@ export const appointmentInput = z
     name: z.string().trim().min(2).max(80).optional(),
   })
   .strict();
+// Pengelola dapat mengoreksi seluruh isi appointment, termasuk statusnya.
+export const appointmentEdit = appointmentInput
+  .extend({
+    name: z.string().trim().min(2).max(100),
+    status: z.enum(["Menunggu", ...decisions]),
+  })
+  .strict();
+export type AppointmentEdit = z.infer<typeof appointmentEdit>;
 export const statusInput = z.object({ status: z.enum(decisions) }).strict();
 export type AppointmentInput = z.infer<typeof appointmentInput>;
 export type Decision = (typeof decisions)[number];

@@ -500,12 +500,20 @@ export type Appointment = {
   status: string;
   name?: string;
 };
+export type MaterialStep = { title: string; text: string; image?: string };
+// Satu bagian berisi langkah berurutan; beberapa bagian tampil sebagai tab.
+export type Section = { label: string; steps: MaterialStep[] };
 export type Material = {
   id: string;
   courseId: string;
   title: string;
   content: string;
   link?: string;
+  sections?: Section[];
+  // Terjemahan Inggris modul bawaan; hilang setelah pengelola mengubah isinya.
+  en?: { title: string; content: string; sections: Section[] };
+  // Modul bawaan yang dihapus pengelola.
+  hidden?: boolean;
 };
 export const demoAppointments: Appointment[] = [
   {
@@ -551,6 +559,7 @@ export const serverMessages: Record<string, string> = {
   "Channel bukan bagian dari server SMMC":
     "The channel is not part of the SMMC server",
   "Data tidak valid": "Invalid data",
+  "Data tidak ditemukan": "This item no longer exists",
   "Discord login gagal": "Discord login failed",
   "Discord sementara tidak tersedia. Coba lagi.":
     "Discord is temporarily unavailable. Try again.",
@@ -559,6 +568,8 @@ export const serverMessages: Record<string, string> = {
     "The integration is not configured. Contact an administrator.",
   "Isi nama agar mentor dapat mengenalimu.":
     "Enter your name so the mentor can recognise you.",
+  "Kapasitas tidak boleh kurang dari jumlah peserta terdaftar.":
+    "Capacity cannot be lower than the number of registered participants.",
   "Login hanya untuk role Direksi atau Staff Management di server SMMC.":
     "Login is only for the Direksi or Staff Management role on the SMMC server.",
   "Login Discord dibatalkan": "Discord login was cancelled",
@@ -570,7 +581,7 @@ export const serverMessages: Record<string, string> = {
   "OAuth state tidak valid": "The login session is invalid",
   "Origin tidak diizinkan": "Origin not allowed",
   "Pendaftaran sudah ditutup": "Registration is closed",
-  "Pengumuman gagal disimpan": "Could not save the announcement",
+  "Permintaan gagal diproses.": "The request could not be processed.",
   "Pilih jam bulat pada tanggal mendatang, maksimal satu tahun.":
     "Choose a full hour on a future date, up to one year ahead.",
   "Pilih jam bulat pada tanggal mendatang.":

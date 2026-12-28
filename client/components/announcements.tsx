@@ -3,6 +3,8 @@ import { useEffect, useState } from "react";
 import { ArrowRight, Plus } from "lucide-react";
 import { Dialog } from "./ui/dialog";
 import { Button } from "./ui/button";
+import ManageActions from "./manage-actions";
+import { api } from "@/lib/api";
 import { usePreferences } from "@/lib/preferences";
 type Announcement = {
   id: string;
@@ -28,7 +30,8 @@ export default function Announcements({
   // null berarti masih dimuat.
   const [items, setItems] = useState<Announcement[] | null>(null),
     [loadFailed, setLoadFailed] = useState(false),
-    [open, setOpen] = useState(false),
+    // "new" untuk pengumuman baru, atau pengumuman yang sedang diubah.
+    [form, setForm] = useState<Announcement | "new" | null>(null),
     [message, setMessage] = useState(""),
     [busy, setBusy] = useState(false);
   useEffect(() => {
@@ -36,37 +39,49 @@ export default function Announcements({
       .then(setItems)
       .catch(() => setLoadFailed(true));
   }, [demo]);
-  async function create(e: React.FormEvent<HTMLFormElement>) {
+  const draft = form === "new" ? null : form;
+  function save(list: Announcement[]) {
+    if (demo) localStorage.setItem(DEMO_KEY, JSON.stringify(list));
+    setItems(list);
+  }
+  async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setBusy(true);
     setMessage("");
     const data = Object.fromEntries(new FormData(e.currentTarget));
+    const list = items || [];
     try {
-      let item = {
-        ...data,
-        id: crypto.randomUUID(),
-        createdAt: new Date().toISOString(),
-      } as Announcement;
-      if (!demo) {
-        const r = await fetch("/api/announcements", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(data),
-        });
-        const body = await r.json().catch(() => null);
-        if (!r.ok)
-          throw Error(te(body?.message || "Pengumuman gagal disimpan"));
-        item = body;
+      if (draft) {
+        const item = demo
+          ? { ...draft, ...data }
+          : await api("PUT", "/announcements/" + draft.id, data);
+        save(list.map((a) => (a.id === draft.id ? item : a)));
+        setMessage(tr("Pengumuman diperbarui.", "Announcement updated."));
+      } else {
+        const item = demo
+          ? {
+              ...data,
+              id: crypto.randomUUID(),
+              createdAt: new Date().toISOString(),
+            }
+          : await api("POST", "/announcements", data);
+        save([item, ...list]);
+        setMessage(tr("Pengumuman diterbitkan.", "Announcement published."));
       }
-      const updated = [item, ...(items || [])];
-      if (demo) localStorage.setItem(DEMO_KEY, JSON.stringify(updated));
-      setItems(updated);
-      setOpen(false);
-      setMessage(tr("Pengumuman diterbitkan.", "Announcement published."));
+      setForm(null);
     } catch (e) {
-      setMessage((e as Error).message);
+      setMessage(te((e as Error).message));
     } finally {
       setBusy(false);
+    }
+  }
+  async function remove(id: string) {
+    try {
+      if (!demo) await api("DELETE", "/announcements/" + id);
+      save((items || []).filter((a) => a.id !== id));
+      setMessage(tr("Pengumuman dihapus.", "Announcement deleted."));
+    } catch (e) {
+      setMessage(te((e as Error).message));
     }
   }
   const status = message && (
@@ -80,13 +95,13 @@ export default function Announcements({
         <Button
           onClick={() => {
             setMessage("");
-            setOpen(true);
+            setForm("new");
           }}
         >
           <Plus size={17} /> {tr("Buat pengumuman", "Create announcement")}
         </Button>
       )}
-      {!open && status}
+      {!form && status}
       {loadFailed && (
         <p role="status" className="info-box">
           {tr(
@@ -98,6 +113,16 @@ export default function Announcements({
       <div className="announcement-list">
         {items?.map((a) => (
           <article className="announcement" key={a.id}>
+            {staff && (
+              <ManageActions
+                label={a.title}
+                onEdit={() => {
+                  setMessage("");
+                  setForm(a);
+                }}
+                onDelete={() => remove(a.id)}
+              />
+            )}
             <time dateTime={a.createdAt}>
               {new Date(a.createdAt).toLocaleString(locale, {
                 dateStyle: "long",
@@ -117,14 +142,18 @@ export default function Announcements({
         </div>
       )}
       <Dialog
-        title={tr("Buat pengumuman", "Create announcement")}
-        open={open && staff}
+        title={
+          draft
+            ? tr("Ubah pengumuman", "Edit announcement")
+            : tr("Buat pengumuman", "Create announcement")
+        }
+        open={!!form && staff}
         onOpenChange={(v) => {
-          setOpen(v);
+          if (!v) setForm(null);
           setMessage("");
         }}
       >
-        <form onSubmit={create}>
+        <form onSubmit={submit}>
           <p className="modal-intro">
             {tr(
               "Pengumuman langsung terlihat oleh semua pengunjung.",
@@ -133,12 +162,19 @@ export default function Announcements({
           </p>
           <label>
             {tr("Judul pengumuman", "Announcement title")}
-            <input name="title" required minLength={3} maxLength={120} />
+            <input
+              name="title"
+              defaultValue={draft?.title}
+              required
+              minLength={3}
+              maxLength={120}
+            />
           </label>
           <label>
             {tr("Isi pengumuman", "Announcement content")}
             <textarea
               name="content"
+              defaultValue={draft?.content}
               required
               minLength={10}
               maxLength={5000}
@@ -149,7 +185,9 @@ export default function Announcements({
           <button className="button" disabled={busy}>
             {busy
               ? tr("Menyimpan…", "Saving…")
-              : tr("Terbitkan pengumuman", "Publish announcement")}
+              : draft
+                ? tr("Simpan perubahan", "Save changes")
+                : tr("Terbitkan pengumuman", "Publish announcement")}
             <ArrowRight size={16} />
           </button>
         </form>

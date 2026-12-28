@@ -3,6 +3,7 @@ import {
   ConflictException,
   Inject,
   Injectable,
+  NotFoundException,
 } from "@nestjs/common";
 import { randomUUID } from "node:crypto";
 import type { Actor } from "../auth/auth.service.js";
@@ -41,6 +42,30 @@ export class EventsService {
     };
     await (await this.db.use(EventModel)).create(event);
     return event;
+  }
+  async update(id: string, data: EventInput) {
+    const events = await this.db.use(EventModel);
+    const old = await events.findOne({ id }).lean();
+    if (!old) throw new NotFoundException("Data tidak ditemukan");
+    // Agenda lampau tetap bisa dikoreksi selama jadwalnya tidak diubah.
+    if (
+      (old.date !== data.date || old.time !== data.time) &&
+      !futureDate(data.date, data.time)
+    )
+      throw new BadRequestException("Pilih jam bulat pada tanggal mendatang.");
+    const { matchedCount } = await events.updateOne(
+      { id, $expr: { $lte: [{ $size: "$attendees" }, data.capacity] } },
+      { $set: data },
+    );
+    if (!matchedCount)
+      throw new ConflictException(
+        "Kapasitas tidak boleh kurang dari jumlah peserta terdaftar.",
+      );
+  }
+  async remove(id: string) {
+    const events = await this.db.use(EventModel);
+    const { deletedCount } = await events.deleteOne({ id });
+    if (!deletedCount) throw new NotFoundException("Data tidak ditemukan");
   }
   async join(actor: Actor, id: string) {
     const events = await this.db.use(EventModel);

@@ -37,20 +37,31 @@ import {
 } from "lucide-react";
 import { Dialog } from "./ui/dialog";
 import { Button } from "./ui/button";
+import Avatar from "./avatar";
+import ManageActions from "./manage-actions";
 import Anatomy from "./anatomy";
 import Announcements from "./announcements";
 import Calendar from "./calendar";
 import Guide from "./guide";
+import MaterialForm, { type MaterialData } from "./material-form";
 import MiniCalendar from "./mini-calendar";
 import Preferences from "./preferences";
 import Search, { type SearchItem } from "./search";
+import { api } from "@/lib/api";
+import {
+	allModules,
+	courseModules,
+	hasContent,
+	isBuiltin,
+	sharedCourses,
+	type Module,
+} from "@/lib/modules";
 import { usePreferences } from "@/lib/preferences";
 import { DEMO_ROLE_KEY, demo } from "@/lib/demo";
 import {
 	courses,
 	levels,
 	topicCourses,
-	guides,
 	demoAppointments,
 	type Appointment,
 	type Material,
@@ -79,6 +90,14 @@ const icons = {
 	price: ReceiptText,
 	organization: Network,
 };
+// Profil pengelola dari server Discord SMMC.
+type User = {
+	id: string;
+	name: string;
+	role: string;
+	title: string;
+	avatar: string;
+};
 export default function Portal() {
 	const { tr, tx, tv, te } = usePreferences();
 	// Halaman dan course berasal dari URL agar tetap sama setelah refresh.
@@ -90,14 +109,14 @@ export default function Portal() {
 		[menu, setMenu] = useState(false),
 		[collapsed, setCollapsed] = useState(false),
 		[modal, setModal] = useState<string | null>(null),
-		[selected, setSelected] = useState(""),
 		[toast, setToast] = useState(""),
 		[appointments, setAppointments] = useState<Appointment[]>(
 			demo ? demoAppointments : [],
 		),
 		[materials, setMaterials] = useState<Material[]>([]),
 		[materialId, setMaterialId] = useState(""),
-		[user, setUser] = useState<any>(null),
+		[appointmentId, setAppointmentId] = useState(""),
+		[user, setUser] = useState<User | null>(null),
 		[busy, setBusy] = useState(false);
 	useEffect(() => {
 		try {
@@ -250,32 +269,79 @@ export default function Portal() {
 			setBusy(false);
 		}
 	}
-	async function submitMaterial(e: React.FormEvent<HTMLFormElement>) {
+	async function editAppointment(e: React.FormEvent<HTMLFormElement>) {
 		e.preventDefault();
 		setBusy(true);
-		const { link, ...fields } = Object.fromEntries(
-			new FormData(e.currentTarget),
-		);
-		const data = link ? { ...fields, link } : fields;
+		const data = Object.fromEntries(new FormData(e.currentTarget));
 		try {
-			let item = { ...data, id: crypto.randomUUID() } as Material;
-			if (!demo) {
-				const r = await fetch("/api/materials", {
-					method: "POST",
-					headers: { "Content-Type": "application/json" },
-					body: JSON.stringify(data),
-				});
-				if (!r.ok)
-					throw Error(te((await r.json()).message || "Materi gagal disimpan"));
-				item = await r.json();
-			}
-			const updated = [...materials, item];
-			setMaterials(updated);
-			if (demo) localStorage.setItem("smmc-materials", JSON.stringify(updated));
-			openCourse(item.courseId);
-			setToast(tr("Materi berhasil diterbitkan.", "Material published."));
+			if (!demo) await api("PUT", "/appointments/" + appointmentId, data);
+			persist(
+				appointments.map((a) =>
+					a.id === appointmentId ? { ...a, ...data } : a,
+				),
+			);
+			setModal(null);
+			setToast(tr("Appointment diperbarui.", "Appointment updated."));
 		} catch (e) {
-			setToast((e as Error).message);
+			setToast(te((e as Error).message));
+		} finally {
+			setBusy(false);
+		}
+	}
+	async function removeAppointment(id: string) {
+		try {
+			if (!demo) await api("DELETE", "/appointments/" + id);
+			persist(appointments.filter((a) => a.id !== id));
+			setToast(tr("Appointment dihapus.", "Appointment deleted."));
+		} catch (e) {
+			setToast(te((e as Error).message));
+		}
+	}
+	function saveMaterials(list: Material[]) {
+		setMaterials(list);
+		if (demo) localStorage.setItem("smmc-materials", JSON.stringify(list));
+	}
+	async function removeMaterial(id: string) {
+		try {
+			if (!demo) await api("DELETE", "/materials/" + id);
+			setModal(null);
+			const others = materials.filter((m) => m.id !== id);
+			// Modul bawaan ditandai tersembunyi karena aslinya ada di kode.
+			saveMaterials(
+				isBuiltin(id) ? [...others, { id, hidden: true } as Material] : others,
+			);
+			setToast(tr("Materi dihapus.", "Material deleted."));
+		} catch (e) {
+			setToast(te((e as Error).message));
+		}
+	}
+	async function submitMaterial(data: MaterialData) {
+		setBusy(true);
+		try {
+			const id = editedMaterial?.id;
+			const item = (
+				demo
+					? { ...data, id: id || crypto.randomUUID() }
+					: await api(
+							id ? "PUT" : "POST",
+							"/materials" + (id ? "/" + id : ""),
+							data,
+						)
+			) as Material;
+			saveMaterials(
+				materials.some((m) => m.id === item.id)
+					? materials.map((m) => (m.id === item.id ? item : m))
+					: [...materials, item],
+			);
+			if (isBuiltin(item.id)) setModal(null);
+			else openCourse(item.courseId);
+			setToast(
+				id
+					? tr("Materi diperbarui.", "Material updated.")
+					: tr("Materi berhasil diterbitkan.", "Material published."),
+			);
+		} catch (e) {
+			setToast(te((e as Error).message));
 		} finally {
 			setBusy(false);
 		}
@@ -332,9 +398,31 @@ export default function Portal() {
 		}
 	}
 	const activeCourse = courses.find((c) => c.id === courseId),
-		guide = guides.find((g) => g.id === selected),
-		activeMaterial = materials.find((m) => m.id === materialId),
-		courseMaterials = materials.filter((m) => m.courseId === courseId);
+		modules = allModules(materials, tx),
+		activeModule = modules.find((m) => m.id === materialId),
+		// Form ubah selalu berisi teks bahasa Indonesia, seperti data lain di server.
+		editedMaterial =
+			modal === "edit-material"
+				? allModules(materials, (t) => t.id).find((m) => m.id === materialId)
+				: undefined,
+		editedAppointment =
+			modal === "edit-appointment"
+				? appointments.find((a) => a.id === appointmentId)
+				: undefined;
+	function openModule(m: Module) {
+		// Pengelola tetap bisa membuka modul kosong untuk mengisinya.
+		if (!hasContent(m) && !staff) {
+			setToast(
+				tr(
+					"Materi ini masih dalam tahap penyusunan Diklat.",
+					"Diklat is still preparing this material.",
+				),
+			);
+			return;
+		}
+		setMaterialId(m.id);
+		setModal("material");
+	}
 	const filtered = courses.filter((c) =>
 		(tx(c.title) + " " + tx(c.desc) + " " + tx(c.category))
 			.toLowerCase()
@@ -369,47 +457,29 @@ export default function Portal() {
 			keywords: tx(c.desc) + " " + tx(c.category),
 			open: () => openCourse(c.id),
 		})),
-		// Topik yang memiliki panduan sudah terwakili oleh panduannya.
-		...courses.flatMap((c) =>
-			c.topics
-				.filter((t) => !t.guide)
-				.map((t) => ({
-					id: "topic-" + c.id + t.id,
-					label: tx(t),
-					kind: tx(c.title),
-					open: () => openCourse(c.id),
-				})),
-		),
-		...guides.map((g) => ({
-			id: "guide-" + g.id,
-			label: tx(g.title),
-			kind: tr("Panduan", "Guide"),
-			keywords: [
-				g.subtitle,
-				...[...g.steps, ...(g.alternative?.steps || [])].flatMap(([t, d]) => [
-					t,
-					d,
-				]),
-				...(g.extra ? [g.extra] : []),
-			]
-				.map(tx)
-				.join(" "),
-			open: () => {
-				setSelected(g.id);
-				setModal("guide");
-			},
-		})),
-		...materials.map((m) => ({
-			id: "material-" + m.id,
-			label: m.title,
-			kind: tr("Materi", "Material"),
-			keywords: m.content,
-			open: () => {
-				openCourse(m.courseId);
-				setMaterialId(m.id);
-				setModal("material");
-			},
-		})),
+		...modules.map((m) => {
+			const course = courses.find((c) => c.id === m.courseId);
+			return {
+				id: "module-" + m.id,
+				label: m.title,
+				kind: m.guide
+					? tr("Panduan", "Guide")
+					: m.builtin && course
+						? tx(course.title)
+						: tr("Materi", "Material"),
+				keywords: [
+					m.guide ? tx(m.guide.subtitle) : "",
+					m.content,
+					...m.sections.flatMap((s) =>
+						s.steps.flatMap((step) => [step.title, step.text]),
+					),
+				].join(" "),
+				open: () => {
+					if (!m.guide) openCourse(m.courseId);
+					if (hasContent(m)) openModule(m);
+				},
+			};
+		}),
 		...appointments.map((a) => ({
 			id: "appointment-" + a.id,
 			label: a.title,
@@ -452,7 +522,7 @@ export default function Portal() {
 					})}
 				</nav>
 				<div className="sidebar-bottom">
-					{staff && <span className="avatar">DK</span>}
+					{staff && <Avatar name={user?.name || "DK"} src={user?.avatar} />}
 					<div className="sidebar-text">
 						<strong>
 							{demo ? "Preview SMMC" : user?.name || tr("Tamu", "Guest")}
@@ -460,9 +530,7 @@ export default function Portal() {
 						<small>
 							{demo
 								? "Demo workspace"
-								: role === "staff"
-									? "FTO / Diklat"
-									: tr("Ruang belajar", "Learning space")}
+								: user?.title || tr("Ruang belajar", "Learning space")}
 						</small>
 					</div>
 					{user && (
@@ -532,7 +600,7 @@ export default function Portal() {
 						{staff && (
 							<>
 								<span className="header-divider" />
-								<span className="avatar small">DK</span>
+								<Avatar small name={user?.name || "DK"} src={user?.avatar} />
 							</>
 						)}
 					</div>
@@ -763,21 +831,20 @@ export default function Portal() {
 												</div>
 											</div>
 											<div className="guide-grid">
-												{guides.map((g) => {
+												{modules.map((m) => {
+													const g = m.guide;
+													if (!g) return null;
 													const Icon = icons[g.icon as keyof typeof icons];
 													return (
 														<button
-															key={g.id}
+															key={m.id}
 															className="guide-card"
-															onClick={() => {
-																setSelected(g.id);
-																setModal("guide");
-															}}>
+															onClick={() => openModule(m)}>
 															<span className="guide-icon">
 																<Icon size={22} />
 															</span>
 															<div>
-																<h4>{tx(g.title)}</h4>
+																<h4>{m.title}</h4>
 																<p>{tx(g.subtitle)}</p>
 															</div>
 															<ChevronRight size={17} />
@@ -811,62 +878,46 @@ export default function Portal() {
 										description={tx(activeCourse.desc)}
 									/>
 									<section className="course-detail">
-										<span className="badge">
-											{tr(
-												"Kurikulum awal · Menunggu publikasi Diklat",
-												"Initial curriculum · Awaiting publication by Diklat",
+										<div className="toolbar">
+											<span className="badge">
+												{tr(
+													"Kurikulum awal · Menunggu publikasi Diklat",
+													"Initial curriculum · Awaiting publication by Diklat",
+												)}
+											</span>
+											{staff && (
+												<Button onClick={() => setModal("add-material")}>
+													<Plus size={17} />{" "}
+													{tr("Tambah materi", "Add material")}
+												</Button>
 											)}
-										</span>
+										</div>
 										<div className="module-grid large">
-											{activeCourse.topics.map((t, i) => (
-												<ModuleCard
-													key={t.id}
-													number={i + 1}
-													color={activeCourse.color}
-													icon={guides.find((g) => g.id === t.guide)?.icon}
-													title={tx(t)}
-													status={
-														t.guide
-															? tr("Panduan tersedia", "Guide available")
-															: tr("Segera tersedia", "Coming soon")
-													}
-													onClick={() => {
-														if (t.guide) {
-															setSelected(t.guide);
-															setModal("guide");
-														} else
-															setToast(
-																tr(
-																	"Materi ini masih dalam tahap penyusunan Diklat.",
-																	"Diklat is still preparing this material.",
-																),
-															);
-													}}
-												/>
-											))}
-											{courseMaterials.map((m, i) => (
+											{courseModules(modules, activeCourse.id).map((m, i) => (
 												<ModuleCard
 													key={m.id}
-													number={activeCourse.topics.length + i + 1}
+													number={i + 1}
 													color={activeCourse.color}
+													icon={m.guide?.icon}
 													title={m.title}
-													status={tr(
-														"Materi Diklat tersedia",
-														"Diklat material available",
-													)}
-													onClick={() => {
-														setMaterialId(m.id);
-														setModal("material");
-													}}
+													status={
+														!hasContent(m)
+															? tr("Segera tersedia", "Coming soon")
+															: m.guide
+																? tr("Panduan tersedia", "Guide available")
+																: tr(
+																		"Materi Diklat tersedia",
+																		"Diklat material available",
+																	)
+													}
+													onClick={() => openModule(m)}
 												/>
 											))}
 										</div>
-										{staff && (
-											<button
-												className="button material-add"
-												onClick={() => setModal("add-material")}>
-												<Plus size={16} /> {tr("Tambah materi", "Add material")}
-											</button>
+										{!courseModules(modules, activeCourse.id).length && (
+											<div className="empty">
+												{tr("Belum ada materi.", "No material yet.")}
+											</div>
 										)}
 									</section>
 								</>
@@ -1027,20 +1078,32 @@ export default function Portal() {
 															</span>
 														</td>
 														<td>
-															{role === "staff" && a.status === "Menunggu" ? (
-																<div className="inline-actions">
-																	<button
-																		onClick={() =>
-																			changeStatus(a.id, "Disetujui")
-																		}>
-																		{tr("Setujui", "Approve")}
-																	</button>
-																	<button
-																		onClick={() =>
-																			changeStatus(a.id, "Ditolak")
-																		}>
-																		{tr("Tolak", "Reject")}
-																	</button>
+															{staff ? (
+																<div className="row-actions">
+																	{a.status === "Menunggu" && (
+																		<div className="inline-actions">
+																			<button
+																				onClick={() =>
+																					changeStatus(a.id, "Disetujui")
+																				}>
+																				{tr("Setujui", "Approve")}
+																			</button>
+																			<button
+																				onClick={() =>
+																					changeStatus(a.id, "Ditolak")
+																				}>
+																				{tr("Tolak", "Reject")}
+																			</button>
+																		</div>
+																	)}
+																	<ManageActions
+																		label={a.title}
+																		onEdit={() => {
+																			setAppointmentId(a.id);
+																			setModal("edit-appointment");
+																		}}
+																		onDelete={() => removeAppointment(a.id)}
+																	/>
 																</div>
 															) : a.status === "Menunggu" ? (
 																<button
@@ -1156,105 +1219,73 @@ export default function Portal() {
 			</div>
 			<Dialog
 				title={
-					modal === "guide"
-						? (guide && tx(guide.title)) || tr("Panduan", "Guide")
-						: modal === "appointment"
-							? tr("Buat appointment", "Create appointment")
-							: modal === "contact"
-								? tr("Hubungi Direksi", "Contact the Board")
-								: modal === "material"
-									? activeMaterial?.title || tr("Materi", "Material")
-									: modal === "add-material"
-										? tr("Tambah materi", "Add material")
-										: tr("Kanvas anotasi", "Annotation canvas")
+					modal === "appointment"
+						? tr("Buat appointment", "Create appointment")
+						: modal === "contact"
+							? tr("Hubungi Direksi", "Contact the Board")
+							: modal === "material"
+								? activeModule?.title || tr("Materi", "Material")
+								: modal === "edit-material"
+									? tr("Ubah materi", "Edit material")
+									: modal === "edit-appointment"
+										? tr("Ubah appointment", "Edit appointment")
+										: modal === "add-material"
+											? tr("Tambah materi", "Add material")
+											: tr("Kanvas anotasi", "Annotation canvas")
 				}
 				open={!!modal}
 				onOpenChange={(o) => !o && setModal(null)}>
-				{modal === "material" && activeMaterial && (
+				{modal === "material" && activeModule && (
 					<>
-						<p className="material-content">{activeMaterial.content}</p>
-						{activeMaterial.link && (
-							<a
-								className="button"
-								href={activeMaterial.link}
-								target="_blank"
-								rel="noreferrer">
-								{tr("Buka lampiran", "Open attachment")}{" "}
-								<ExternalLink size={16} />
-							</a>
+						{staff && (
+							<ManageActions
+								label={activeModule.title}
+								warning={
+									activeModule.guide &&
+									tr("Juga hilang dari: ", "Also removed from: ") +
+										[
+											...sharedCourses(activeModule).map((c) => tx(c.title)),
+											tr("Ringkasan", "Overview"),
+										].join(", ")
+								}
+								onEdit={() => setModal("edit-material")}
+								onDelete={() => removeMaterial(activeModule.id)}
+							/>
 						)}
-						<button className="button secondary" onClick={() => setModal(null)}>
-							{tr("Kembali ke course", "Back to course")}
-						</button>
+						<Guide key={activeModule.id} module={activeModule} />
 					</>
 				)}
-				{modal === "add-material" && staff && (
-					<form onSubmit={submitMaterial}>
-						<p className="modal-intro">
-							{tr(
-								"Materi yang diterbitkan dapat langsung dibaca oleh semua pengunjung.",
-								"Published material can be read by every visitor immediately.",
-							)}
-						</p>
-						<label>
-							Course
-							<select name="courseId" defaultValue={courseId || courses[0].id}>
-								{courses.map((c) => (
-									<option key={c.id} value={c.id}>
-										{tx(c.title)}
-									</option>
-								))}
-							</select>
-						</label>
-						<label>
-							{tr("Judul materi", "Material title")}
-							<input name="title" required minLength={3} maxLength={120} />
-						</label>
-						<label>
-							{tr("Isi materi", "Material content")}
-							<textarea
-								name="content"
-								required
-								minLength={10}
-								maxLength={20000}
-								rows={8}
-							/>
-						</label>
-						<label>
-							{tr("Tautan lampiran (opsional)", "Attachment link (optional)")}
-							<input
-								name="link"
-								type="url"
-								pattern="https?://.+"
-								maxLength={500}
-								placeholder="https://"
-							/>
-						</label>
-						<button className="button" disabled={busy}>
-							{busy
-								? tr("Menyimpan…", "Saving…")
-								: tr("Terbitkan materi", "Publish material")}
-							<ArrowRight size={16} />
-						</button>
-					</form>
+				{(modal === "add-material" || editedMaterial) && staff && (
+					<MaterialForm
+						key={editedMaterial?.id || "new"}
+						courseId={courseId}
+						draft={editedMaterial}
+						busy={busy}
+						onSave={submitMaterial}
+					/>
 				)}
-				{modal === "guide" && guide && <Guide guide={guide} />}
-				{modal === "appointment" && (
-					<form onSubmit={submitAppointment}>
-						<p className="modal-intro">
-							{tr(
-								"Pilih waktu yang kamu inginkan. Tim Diklat akan mengonfirmasi jadwalmu.",
-								"Choose the time you want. The Diklat team will confirm your schedule.",
-							)}
-						</p>
-						{!demo && !user && (
+				{(modal === "appointment" || (editedAppointment && staff)) && (
+					<form
+						onSubmit={editedAppointment ? editAppointment : submitAppointment}>
+						{!editedAppointment && (
+							<p className="modal-intro">
+								{tr(
+									"Pilih waktu yang kamu inginkan. Tim Diklat akan mengonfirmasi jadwalmu.",
+									"Choose the time you want. The Diklat team will confirm your schedule.",
+								)}
+							</p>
+						)}
+						{(editedAppointment || (!demo && !user)) && (
 							<label>
-								{tr("Nama kamu", "Your name")}
+								{editedAppointment
+									? tr("Nama pemohon", "Requester name")
+									: tr("Nama kamu", "Your name")}
 								<input
 									name="name"
+									defaultValue={editedAppointment?.name}
 									required
 									minLength={2}
-									maxLength={80}
+									maxLength={editedAppointment ? 100 : 80}
 									placeholder={tr(
 										"Nama karakter di server",
 										"Character name on the server",
@@ -1266,6 +1297,7 @@ export default function Portal() {
 							{tr("Judul agenda", "Session title")}
 							<input
 								name="title"
+								defaultValue={editedAppointment?.title}
 								required
 								minLength={3}
 								maxLength={120}
@@ -1278,7 +1310,7 @@ export default function Portal() {
 						<div className="form-grid">
 							<label>
 								{tr("Jenis appointment", "Appointment type")}
-								<select name="type">
+								<select name="type" defaultValue={editedAppointment?.type}>
 									<option value="Pembelajaran">{tv("Pembelajaran")}</option>
 									<option value="Ujian kenaikan jabatan">
 										{tv("Ujian kenaikan jabatan")}
@@ -1290,7 +1322,7 @@ export default function Portal() {
 							</label>
 							<label>
 								Mentor
-								<select name="mentor">
+								<select name="mentor" defaultValue={editedAppointment?.mentor}>
 									<option value="Tim FTO">{tv("Tim FTO")}</option>
 									<option value="Tim Diklat">{tv("Tim Diklat")}</option>
 									<option value="Direksi">{tv("Direksi")}</option>
@@ -1301,21 +1333,48 @@ export default function Portal() {
 								<input
 									name="date"
 									type="date"
+									defaultValue={editedAppointment?.date}
 									required
-									min={new Date().toLocaleDateString("en-CA", {
-										timeZone: "Asia/Jakarta",
-									})}
+									min={
+										editedAppointment
+											? undefined
+											: new Date().toLocaleDateString("en-CA", {
+													timeZone: "Asia/Jakarta",
+												})
+									}
 								/>
 							</label>
 							<label>
 								{tr("Waktu (WIB)", "Time (WIB)")}
-								<input name="time" type="time" step="3600" required />
+								<input
+									name="time"
+									type="time"
+									step="3600"
+									defaultValue={editedAppointment?.time}
+									required
+								/>
 							</label>
+							{editedAppointment && (
+								<label>
+									Status
+									<select name="status" defaultValue={editedAppointment.status}>
+										{["Menunggu", "Disetujui", "Ditolak", "Dibatalkan"].map(
+											(status) => (
+												<option key={status} value={status}>
+													{tv(status)}
+												</option>
+											),
+										)}
+									</select>
+								</label>
+							)}
 						</div>
 						<button className="button" disabled={busy}>
 							{busy
 								? tr("Menyimpan…", "Saving…")
-								: tr("Ajukan appointment", "Request appointment")}
+								: editedAppointment
+									? tr("Simpan perubahan", "Save changes")
+									: tr("Ajukan appointment", "Request appointment")}
 							<ArrowRight size={16} />
 						</button>
 					</form>

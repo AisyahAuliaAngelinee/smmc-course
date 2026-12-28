@@ -1,6 +1,8 @@
-export function resolveRole(roles: string[], direksi: string, staff: string) {
-  if (!direksi || !staff) return "viewer";
-  return roles.includes(direksi) || roles.includes(staff) ? "staff" : "viewer";
+// Role tertinggi pengguna di Discord; kosong berarti tidak boleh login.
+export function resolveTitle(roles: string[], direksi: string, staff: string) {
+  if (!direksi || !staff) return "";
+  if (roles.includes(direksi)) return "Direksi";
+  return roles.includes(staff) ? "Staff Management" : "";
 }
 export function allowedTransition(
   role: string,

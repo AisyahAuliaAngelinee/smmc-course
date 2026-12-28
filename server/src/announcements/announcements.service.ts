@@ -1,4 +1,4 @@
-import { Inject, Injectable } from "@nestjs/common";
+import { Inject, Injectable, NotFoundException } from "@nestjs/common";
 import { randomUUID } from "node:crypto";
 import type { Actor } from "../auth/auth.service.js";
 import { DatabaseService } from "../database/database.service.js";
@@ -22,5 +22,25 @@ export class AnnouncementsService {
     const announcements = await this.db.use(AnnouncementModel);
     await announcements.create({ ...item, createdBy: actor.userId });
     return item;
+  }
+  async update(id: string, data: AnnouncementInput) {
+    const announcements = await this.db.use(AnnouncementModel);
+    const item = await announcements
+      .findOneAndUpdate(
+        { id },
+        { $set: data },
+        {
+          returnDocument: "after",
+          projection: { _id: 0, createdBy: 0 },
+        },
+      )
+      .lean();
+    if (!item) throw new NotFoundException("Data tidak ditemukan");
+    return item;
+  }
+  async remove(id: string) {
+    const announcements = await this.db.use(AnnouncementModel);
+    const { deletedCount } = await announcements.deleteOne({ id });
+    if (!deletedCount) throw new NotFoundException("Data tidak ditemukan");
   }
 }

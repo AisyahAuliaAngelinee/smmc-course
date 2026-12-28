@@ -15,13 +15,16 @@ import {
 } from "../common/http.js";
 import { env, required } from "../config.js";
 import { DatabaseService } from "../database/database.service.js";
-import { resolveRole } from "../policy.js";
+import { resolveTitle } from "../policy.js";
 import { DiscordService } from "./discord.service.js";
 import { OAuthStateModel, SessionModel } from "./session.model.js";
 export type Actor = {
   userId: string;
   name: string;
   role: string;
+  // Role Discord yang ditampilkan, misalnya "Direksi".
+  title: string;
+  avatar: string;
   guest: boolean;
   // Semua identitas pemilik data: akun Discord dan/atau cookie tamu browser ini.
   ids: string[];
@@ -65,7 +68,7 @@ export class AuthService {
   async createSession(code: string, oldKey: string) {
     const user = await this.discord.userFromCode(code);
     const m = await this.discord.member(user.accessToken);
-    if (!m || this.role(m.roles) === "viewer")
+    if (!m || !this.title(m.roles))
       throw new ForbiddenException(
         "Login hanya untuk role Direksi atau Staff Management di server SMMC.",
       );
@@ -75,7 +78,8 @@ export class AuthService {
     await sessions.create({
       key: hash(key),
       userId: user.id,
-      name: m.nick || user.name,
+      name: m.name,
+      avatar: m.avatar,
       roles: m.roles,
       accessToken: seal(user.accessToken, key),
       checkedAt: new Date(),
@@ -87,8 +91,8 @@ export class AuthService {
     const sessions = await this.db.use(SessionModel);
     await sessions.deleteOne({ key: hash(key) });
   }
-  private role(roles: string[]) {
-    return resolveRole(
+  private title(roles: string[]) {
+    return resolveTitle(
       roles,
       env.DISCORD_DIREKSI_ROLE_ID || "",
       env.DISCORD_STAFF_ROLE_ID || "",
@@ -108,27 +112,28 @@ export class AuthService {
       "DISCORD_DIREKSI_ROLE_ID",
       "DISCORD_STAFF_ROLE_ID",
     );
-    let roles = s.roles;
-    if (Date.now() - s.checkedAt.getTime() > ROLE_AGE) {
-      const m = await this.discord
+    let profile = { roles: s.roles, name: s.name, avatar: s.avatar || "" };
+    if (!s.avatar || Date.now() - s.checkedAt.getTime() > ROLE_AGE) {
+      const fresh = await this.discord
         .member(unseal(s.accessToken, key))
         .catch((e) => {
           if (e instanceof UnauthorizedException) return null;
           throw e;
         });
-      roles = m?.roles ?? [];
-      if (m)
+      profile = fresh ?? { ...profile, roles: [] };
+      if (fresh)
         await sessions.updateOne(
           { key: s.key },
-          { roles, checkedAt: new Date() },
+          { ...fresh, checkedAt: new Date() },
         );
     }
-    const role = this.role(roles);
-    if (role === "viewer") {
+    const title = this.title(profile.roles);
+    if (!title) {
       await this.endSession(key);
       throw new UnauthorizedException();
     }
-    return { userId: s.userId, role, name: s.name };
+    const { name, avatar } = profile;
+    return { userId: s.userId, role: "staff", title, name, avatar };
   }
   // Portal terbuka untuk umum; pengunjung tanpa login dikenali lewat cookie tamu.
   async actor(req: Request): Promise<Actor> {
@@ -144,6 +149,8 @@ export class AuthService {
       userId: ids[0] || "",
       name: "Tamu",
       role: "guest",
+      title: "",
+      avatar: "",
       guest: true,
       ids,
     };

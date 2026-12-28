@@ -3,6 +3,8 @@ export type Session = {
   key: string;
   userId: string;
   name: string;
+  // Kosong pada sesi yang dibuat sebelum foto profil didukung.
+  avatar?: string;
   roles: string[];
   accessToken: string;
   checkedAt: Date;
@@ -13,6 +15,7 @@ const session = new Schema<Session>(
     key: { type: String, required: true },
     userId: { type: String, required: true },
     name: { type: String, required: true },
+    avatar: String,
     roles: { type: [String], required: true },
     // Terenkripsi; lihat seal() di common/http.ts.
     accessToken: { type: String, required: true },

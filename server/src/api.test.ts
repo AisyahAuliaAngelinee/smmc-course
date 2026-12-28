@@ -14,17 +14,23 @@ const roles: Record<string, string[] | null> = {
   outsider: null,
   fto: ["f"],
 };
+const names: Record<string, string> = {};
 // Discord palsu: kode OAuth menjadi ID pengguna sekaligus access token.
 const discord = {
   authorizeUrl: (state: string) => "https://discord.test/?state=" + state,
   userFromCode: async (code: string) => ({
     id: code,
-    name: code,
     accessToken: code,
   }),
   member: async (accessToken: string) => {
     const r = accessToken in roles ? roles[accessToken] : ["s"];
-    return r && { roles: r };
+    return (
+      r && {
+        roles: r,
+        name: names[accessToken] || accessToken,
+        avatar: "https://cdn.test/" + accessToken,
+      }
+    );
   },
   channel: async () => ({ guild_id: "g" }),
   sendMessage: async (_: string, content: string) => {
@@ -132,6 +138,8 @@ test("login, role, state sekali pakai, dan logout", async () => {
     id: "boss",
     name: "boss",
     role: "staff",
+    title: "Direksi",
+    avatar: "https://cdn.test/boss",
   });
   assert.match(
     (await boss("GET", "/auth/callback?code=boss&state=palsu")).location,
@@ -165,10 +173,13 @@ test("role dibaca ulang; token terenkripsi; role dicabut berarti keluar", async 
       { $set: { checkedAt: new Date(0) } },
     );
   await expire();
-  assert.equal((await b("GET", "/me")).json.role, "staff");
+  assert.equal((await b("GET", "/me")).json.title, "Direksi");
+  // Role dan nama per-server mengikuti perubahan di Discord.
   roles.temp = ["s"];
+  names.temp = "dr. Temp";
   await expire();
-  assert.equal((await b("GET", "/me")).json.role, "staff");
+  const me = (await b("GET", "/me")).json;
+  assert.deepEqual([me.title, me.name], ["Staff Management", "dr. Temp"]);
   roles.temp = [];
   await expire();
   assert.equal((await b("GET", "/me")).status, 401);
@@ -357,6 +368,157 @@ test("pengumuman: Direksi dan Staff Management menerbitkan, publik membaca terba
     ["Terbaru", item.title],
   );
   assert.equal("createdBy" in json[0], false);
+});
+test("pengelola mengubah dan menghapus materi, pengumuman, dan agenda", async () => {
+  const staff = await login("staf"),
+    guest = browser();
+  const event = {
+    title: "Simulasi UGD",
+    type: "Pelatihan",
+    date: day(6),
+    time: "20:00",
+    capacity: 5,
+  };
+  const cases = [
+    [
+      "/materials",
+      {
+        courseId: "sop",
+        title: "Materi uji",
+        content: "Isi materi uji.",
+        link: "https://contoh.test/a",
+      },
+      { courseId: "gp", title: "Materi baru", content: "Isi materi baru." },
+    ],
+    [
+      "/announcements",
+      { title: "Info uji", content: "Isi pengumuman uji." },
+      { title: "Info baru", content: "Isi pengumuman baru." },
+    ],
+    ["/events", event, { ...event, title: "Simulasi baru", capacity: 1 }],
+  ] as const;
+  for (const [path, before, after] of cases) {
+    const { id } = (await staff("POST", path, before)).json;
+    const url = `${path}/${id}`;
+    const find = async () =>
+      (await guest("GET", path)).json.find((x: { id: string }) => x.id === id);
+    assert.equal((await guest("PUT", url, after)).status, 401);
+    assert.equal((await guest("DELETE", url)).status, 401);
+    assert.equal((await staff("PUT", url, { title: "x" })).status, 400);
+    assert.equal((await staff("PUT", url, after)).status, 200);
+    const saved = await find();
+    assert.equal(saved.title, after.title);
+    assert.equal("createdBy" in saved || "link" in saved, false);
+    assert.equal((await staff("DELETE", url)).status, 200);
+    assert.equal(await find(), undefined);
+    assert.equal((await staff("PUT", url, after)).status, 404);
+    assert.equal((await staff("DELETE", url)).status, 404);
+  }
+});
+test("modul bawaan dapat diubah dan dihapus beserta langkahnya", async () => {
+  const staff = await login("staf"),
+    guest = browser();
+  const url = "/materials/builtin-guide-card";
+  const steps = [{ title: "Langkah", text: "Isi", image: "/assets/a.png" }];
+  const data = {
+    courseId: "trainee",
+    title: "Kartu Kesehatan",
+    content: "",
+    sections: [
+      { label: "Buat baru", steps },
+      { label: "Update", steps },
+    ],
+  };
+  const find = async () =>
+    (await guest("GET", "/materials")).json.filter(
+      (m: { id: string }) => m.id === "builtin-guide-card",
+    );
+  assert.equal((await guest("PUT", url, data)).status, 401);
+  assert.equal((await guest("DELETE", url)).status, 401);
+  // Tanpa langkah, isi materi tetap wajib.
+  const { sections, ...empty } = data;
+  assert.equal((await staff("PUT", url, empty)).status, 400);
+  const bad = [{ label: "", steps: [{ ...steps[0], image: "javascript:1" }] }];
+  assert.equal(
+    (await staff("PUT", url, { ...data, sections: bad })).status,
+    400,
+  );
+  assert.equal((await staff("PUT", url, data)).status, 200);
+  // Terjemahan lama dibuang saat isinya diubah agar tidak berbeda.
+  const { default: mongoose } = await import("mongoose");
+  await mongoose.connection
+    .collection("materials")
+    .updateOne(
+      { id: "builtin-guide-card" },
+      { $set: { en: { title: "Health Card", content: "", sections: [] } } },
+    );
+  assert.equal((await find())[0].en.title, "Health Card");
+  assert.equal((await staff("PUT", url, data)).status, 200);
+  assert.equal("en" in (await find())[0], false);
+  const saved = await find();
+  assert.equal(saved.length, 1);
+  assert.deepEqual(saved[0].sections, sections);
+  assert.equal((await staff("DELETE", url)).status, 200);
+  assert.deepEqual(await find(), [{ id: "builtin-guide-card", hidden: true }]);
+  // Modul bawaan yang belum pernah diubah juga dapat dihapus.
+  assert.equal(
+    (await staff("DELETE", "/materials/builtin-guide-letter")).status,
+    200,
+  );
+  const text = { ...empty, content: "Isi tanpa langkah." };
+  assert.equal((await staff("PUT", url, text)).status, 200);
+  const [restored] = await find();
+  assert.equal("hidden" in restored || "sections" in restored, false);
+  assert.equal((await staff("POST", "/materials", data)).status, 201);
+});
+test("kapasitas agenda tidak boleh kurang dari jumlah peserta", async () => {
+  const staff = await login("staf");
+  const event = {
+    title: "Ujian teori",
+    type: "Ujian bersama",
+    date: day(7),
+    time: "20:00",
+    capacity: 3,
+  };
+  const { id } = (await staff("POST", "/events", event)).json;
+  for (const b of [browser(), browser()])
+    assert.equal((await b("POST", `/events/${id}/join`)).status, 201);
+  const put = (data: object) =>
+    staff("PUT", "/events/" + id, { ...event, ...data });
+  assert.equal((await put({ capacity: 1 })).status, 409);
+  assert.equal((await put({ capacity: 2 })).status, 200);
+  assert.equal((await put({ capacity: 2, date: day(-1) })).status, 400);
+});
+test("pengelola mengubah dan menghapus appointment", async () => {
+  const boss = await login("boss"),
+    guest = browser();
+  const [a, b] = await Promise.all(
+    [guest, browser()].map((x) => x("POST", "/appointments", booking(day(40)))),
+  );
+  const edit = {
+    ...booking(day(40)),
+    title: "Judul baru",
+    status: "Disetujui",
+  };
+  const put = (who: typeof guest, id: string, data: object = {}) =>
+    who("PUT", "/appointments/" + id, { ...edit, ...data });
+  assert.equal((await put(guest, a.json.id)).status, 401);
+  assert.equal((await put(boss, a.json.id)).status, 200);
+  assert.equal((await put(boss, b.json.id)).status, 409);
+  assert.equal((await put(boss, b.json.id, { date: day(-1) })).status, 400);
+  const [mine] = (await guest("GET", "/appointments")).json;
+  assert.deepEqual([mine.title, mine.status], ["Judul baru", "Disetujui"]);
+  // Status yang diubah kembali melepas slot untuk pengajuan lain.
+  assert.equal(
+    (await put(boss, a.json.id, { status: "Dibatalkan" })).status,
+    200,
+  );
+  assert.equal((await put(boss, b.json.id)).status, 200);
+  const url = "/appointments/" + a.json.id;
+  assert.equal((await guest("DELETE", url)).status, 401);
+  assert.equal((await boss("DELETE", url)).status, 200);
+  assert.equal((await boss("DELETE", url)).status, 404);
+  assert.deepEqual((await guest("GET", "/appointments")).json, []);
 });
 test("kontak: pesan dibersihkan dan dibatasi", async () => {
   const data = { name: "Budi\n`x", role: "Direksi" };

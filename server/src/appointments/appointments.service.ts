@@ -5,15 +5,17 @@ import {
   HttpException,
   Inject,
   Injectable,
+  NotFoundException,
 } from "@nestjs/common";
 import { randomUUID } from "node:crypto";
 import type { Actor } from "../auth/auth.service.js";
 import { RateLimitService } from "../common/rate-limit.service.js";
 import { DatabaseService, isDuplicate } from "../database/database.service.js";
-import { allowedTransition } from "../policy.js";
+import { allowedTransition, futureDate } from "../policy.js";
 import {
   AppointmentModel,
   type Appointment,
+  type AppointmentEdit,
   type AppointmentInput,
   type Decision,
 } from "./appointment.model.js";
@@ -83,6 +85,41 @@ export class AppointmentsService {
       if (isDuplicate(e)) throw new ConflictException(SLOT_TAKEN);
       throw e;
     }
+  }
+  async edit(actor: Actor, id: string, data: AppointmentEdit) {
+    const appointments = await this.db.use(AppointmentModel);
+    const old = await appointments.findOne({ id }).lean();
+    if (!old) throw new NotFoundException("Data tidak ditemukan");
+    if (
+      (old.date !== data.date || old.time !== data.time) &&
+      !futureDate(data.date, data.time)
+    )
+      throw new BadRequestException(
+        "Pilih jam bulat pada tanggal mendatang, maksimal satu tahun.",
+      );
+    // Pengajuan tamu yang masih menunggu tidak mengunci slot.
+    const active =
+      data.status === "Disetujui" ||
+      (data.status === "Menunggu" && !old.userId.startsWith("guest:"));
+    const { matchedCount } = await this.reserve(() =>
+      appointments.updateOne(
+        { id },
+        {
+          $set: {
+            ...data,
+            active,
+            updatedAt: new Date(),
+            reviewedBy: actor.userId,
+          },
+        },
+      ),
+    );
+    if (!matchedCount) throw new NotFoundException("Data tidak ditemukan");
+  }
+  async remove(id: string) {
+    const appointments = await this.db.use(AppointmentModel);
+    const { deletedCount } = await appointments.deleteOne({ id });
+    if (!deletedCount) throw new NotFoundException("Data tidak ditemukan");
   }
   async decide(actor: Actor, id: string, status: Decision) {
     const appointments = await this.db.use(AppointmentModel);

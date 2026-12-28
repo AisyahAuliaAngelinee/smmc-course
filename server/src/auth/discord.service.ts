@@ -4,6 +4,33 @@ import {
   UnauthorizedException,
 } from "@nestjs/common";
 import { env } from "../config.js";
+type Member = {
+  roles: string[];
+  nick?: string | null;
+  avatar?: string | null;
+  user: {
+    id: string;
+    username: string;
+    global_name?: string | null;
+    avatar?: string | null;
+  };
+};
+export type Profile = { roles: string[]; name: string; avatar: string };
+// Nama dan foto khusus server didahulukan, lalu profil umum pengguna.
+export function toProfile(guildId: string, m: Member): Profile {
+  const { user } = m;
+  const cdn = "https://cdn.discordapp.com/";
+  const avatar = m.avatar
+    ? `guilds/${guildId}/users/${user.id}/avatars/${m.avatar}.png?size=128`
+    : user.avatar
+      ? `avatars/${user.id}/${user.avatar}.png?size=128`
+      : `embed/avatars/${(BigInt(user.id) >> 22n) % 6n}.png`;
+  return {
+    roles: m.roles,
+    name: m.nick || user.global_name || user.username,
+    avatar: cdn + avatar,
+  };
+}
 @Injectable()
 export class DiscordService {
   private async request(path: string, init: RequestInit = {}): Promise<any> {
@@ -39,7 +66,7 @@ export class DiscordService {
   }
   async userFromCode(
     code: string,
-  ): Promise<{ id: string; name: string; accessToken: string }> {
+  ): Promise<{ id: string; accessToken: string }> {
     const r = await fetch("https://discord.com/api/oauth2/token", {
       method: "POST",
       headers: { "Content-Type": "application/x-www-form-urlencoded" },
@@ -58,22 +85,17 @@ export class DiscordService {
       headers: { Authorization: `Bearer ${t.access_token}` },
     });
     if (!u?.id) throw new UnauthorizedException();
-    return {
-      id: u.id,
-      name: u.global_name || u.username,
-      accessToken: t.access_token,
-    };
+    return { id: u.id, accessToken: t.access_token };
   }
   // Memakai izin guilds.members.read milik pengguna, jadi tidak perlu bot di server.
-  async member(
-    accessToken: string,
-  ): Promise<{ roles: string[]; nick?: string | null } | null> {
+  async member(accessToken: string): Promise<Profile | null> {
     const r = await this.send(
       `/users/@me/guilds/${env.DISCORD_GUILD_ID}/member`,
       { headers: { Authorization: `Bearer ${accessToken}` } },
     );
     if (r.status === 401) throw new UnauthorizedException();
-    return this.read(r);
+    const m: Member | null = await this.read(r);
+    return m && toProfile(env.DISCORD_GUILD_ID!, m);
   }
   channel(id: string): Promise<{ guild_id?: string } | null> {
     return this.request("/channels/" + id, { headers: this.bot });

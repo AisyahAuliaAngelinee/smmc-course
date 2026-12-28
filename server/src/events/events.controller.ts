@@ -2,10 +2,12 @@ import {
   BadRequestException,
   Body,
   Controller,
+  Delete,
   Get,
   Inject,
   Param,
   Post,
+  Put,
   Req,
   Res,
 } from "@nestjs/common";
@@ -30,6 +32,20 @@ export class EventsController {
     if (!futureDate(data.date, data.time))
       throw new BadRequestException("Pilih jam bulat pada tanggal mendatang.");
     return this.events.create(actor, data);
+  }
+  @Put(":id") async update(
+    @Req() req: Request,
+    @Param("id") id: string,
+    @Body() body: unknown,
+  ) {
+    await this.auth.diklat(req);
+    await this.events.update(id, validate(eventInput, body));
+    return { ok: true };
+  }
+  @Delete(":id") async remove(@Req() req: Request, @Param("id") id: string) {
+    await this.auth.diklat(req);
+    await this.events.remove(id);
+    return { ok: true };
   }
   @Post(":id/join") async join(
     @Req() req: Request,

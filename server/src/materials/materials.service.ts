@@ -1,23 +1,74 @@
-import { Inject, Injectable } from "@nestjs/common";
+import { Inject, Injectable, NotFoundException } from "@nestjs/common";
 import { randomUUID } from "node:crypto";
 import type { Actor } from "../auth/auth.service.js";
 import { DatabaseService } from "../database/database.service.js";
-import { MaterialModel, type MaterialInput } from "./material.model.js";
+import {
+  MaterialModel,
+  isBuiltin,
+  type MaterialInput,
+} from "./material.model.js";
 @Injectable()
 export class MaterialsService {
   constructor(@Inject(DatabaseService) private readonly db: DatabaseService) {}
   async list() {
     const materials = await this.db.use(MaterialModel);
-    return materials
+    const items = await materials
       .find({}, { _id: 0, createdBy: 0 })
       .sort({ createdAt: 1 })
       .limit(500)
       .lean();
+    return items.map((m) => (m.hidden ? { id: m.id, hidden: true } : m));
   }
   async create(actor: Actor, data: MaterialInput) {
     const item = { ...data, id: randomUUID(), createdAt: new Date() };
     const materials = await this.db.use(MaterialModel);
     await materials.create({ ...item, createdBy: actor.userId });
     return item;
+  }
+  async update(actor: Actor, id: string, data: MaterialInput) {
+    const materials = await this.db.use(MaterialModel);
+    const item = await materials
+      .findOneAndUpdate(
+        { id },
+        {
+          $set: data,
+          $unset: {
+            hidden: 1,
+            en: 1,
+            ...(data.link ? {} : { link: 1 }),
+            ...(data.sections ? {} : { sections: 1 }),
+          },
+          $setOnInsert: { createdAt: new Date(), createdBy: actor.userId },
+        },
+        {
+          upsert: isBuiltin(id),
+          returnDocument: "after",
+          projection: { _id: 0, createdBy: 0 },
+        },
+      )
+      .lean();
+    if (!item) throw new NotFoundException("Data tidak ditemukan");
+    return item;
+  }
+  async remove(actor: Actor, id: string) {
+    const materials = await this.db.use(MaterialModel);
+    if (isBuiltin(id)) {
+      await materials.updateOne(
+        { id },
+        {
+          $set: { hidden: true },
+          $setOnInsert: {
+            courseId: "general",
+            title: id,
+            createdAt: new Date(),
+            createdBy: actor.userId,
+          },
+        },
+        { upsert: true },
+      );
+      return;
+    }
+    const { deletedCount } = await materials.deleteOne({ id });
+    if (!deletedCount) throw new NotFoundException("Data tidak ditemukan");
   }
 }

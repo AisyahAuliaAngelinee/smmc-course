@@ -7,8 +7,8 @@ Portal pembelajaran GTA RP Rumah Sakit Satu Mimpi. Antarmuka tersedia dalam baha
 ## Pengguna dan akses
 
 - Tamu: semua fitur terbuka tanpa login (course, materi, appointment, calendar, anatomi, kanvas, hubungi Direksi). Dikenali lewat cookie tamu; hanya melihat dan membatalkan appointment miliknya di browser yang sama. Nama wajib diisi saat membuat appointment.
-- Diklat: DIREKSI atau Staff Management, dengan hak pengelola yang sama. Login ditolak bagi pengguna tanpa salah satu role tersebut. Wajib login untuk menambah materi, menerbitkan agenda dan pengumuman, dan memutuskan appointment.
-- Role dibaca saat login melalui izin guilds.members.read milik pengguna (tanpa bot) dan diperiksa ulang paling lama setiap 5 menit; pengguna yang kehilangan role otomatis keluar. Tombol "Untuk Diklat" membuka halaman /login yang berisi login Discord dan tautan Hubungi Direksi; bila NEXT_PUBLIC_DEMO_MODE=true login hanya mengganti tampilan simulasi dan tidak memberikan otorisasi backend.
+- Diklat: DIREKSI atau Staff Management, dengan hak pengelola yang sama. Login ditolak bagi pengguna tanpa salah satu role tersebut. Wajib login untuk membuat, mengubah, dan menghapus materi, pengumuman, agenda, dan appointment. Hapus selalu meminta konfirmasi.
+- Role, nama per-server, dan foto profil dibaca saat login melalui izin guilds.members.read milik pengguna (tanpa bot) dan diperiksa ulang paling lama setiap 5 menit; pengguna yang kehilangan role otomatis keluar. Portal menampilkan role tertinggi (Direksi, lalu Staff Management). Tombol "Untuk Diklat" membuka halaman /login yang berisi login Discord dan tautan Hubungi Direksi; bila NEXT_PUBLIC_DEMO_MODE=true login hanya mengganti tampilan simulasi dan tidak memberikan otorisasi backend.
 - Permohonan akses: form Nama / Role, bot mengirim ke channel chat-ooc dengan mention terbatas pada role DIREKSI. Maksimal satu permohonan per lima menit per pengunjung dan satu per 30 detik untuk seluruh portal. Form role merupakan permohonan, bukan pemberian hak akses.
 
 ## Modul
@@ -27,11 +27,11 @@ Setiap halaman memiliki alamat sendiri (misalnya `/course/trainee`), sehingga re
 
 Diakses melalui Mongoose; skema tiap koleksi berada di `server/src/**/*.model.ts`.
 
-materials (materi Diklat), announcements (pengumuman Diklat), events (kapasitas dan peserta, pendaftaran atomik), sessions (TTL 8 jam), oauth (TTL 10 menit), limits (TTL), appointments (unique partial index pada slot active). Session cookie HttpOnly, SameSite=Lax, Secure production; pemeriksaan Origin pada mutasi. OAuth state sekali pakai. Token bot/secret hanya di backend; access token Discord disimpan terenkripsi dengan kunci dari cookie sesi.
+materials (materi Diklat beserta tab dan langkah bergambar; modul bawaan disimpan dengan ID builtin-* beserta terjemahan Inggris di kolom en, yang dihapus ditandai hidden), announcements (pengumuman Diklat), events (kapasitas dan peserta, pendaftaran atomik), sessions (TTL 8 jam), oauth (TTL 10 menit), limits (TTL), appointments (unique partial index pada slot active). Session cookie HttpOnly, SameSite=Lax, Secure production; pemeriksaan Origin pada mutasi. OAuth state sekali pakai. Token bot/secret hanya di backend; access token Discord disimpan terenkripsi dengan kunci dari cookie sesi.
 
 ## API
 
-GET /api/health; GET /api/auth/discord; GET /api/auth/callback; GET /api/me; POST /api/logout; GET/POST /api/appointments; PATCH /api/appointments/:id; POST /api/contact; GET/POST /api/materials; GET/POST /api/announcements; GET/POST /api/events; POST /api/events/:id/join.
+GET /api/health; GET /api/auth/discord; GET /api/auth/callback; GET /api/me; POST /api/logout; GET/POST /api/appointments; PATCH/PUT/DELETE /api/appointments/:id; POST /api/contact; GET/POST /api/materials; PUT/DELETE /api/materials/:id; GET/POST /api/announcements; PUT/DELETE /api/announcements/:id; GET/POST /api/events; PUT/DELETE /api/events/:id; POST /api/events/:id/join.
 
 ## Deployment
 
@@ -39,4 +39,4 @@ Dua Vercel projects, root client dan server. Proxy Next /api menuju backend. Mon
 
 ## Batas versi awal
 
-Belum ada edit/hapus materi dan pengumuman, file upload materi, penilaian ujian, notifikasi kalender, roster mentor individual, atau katalog seragam aktual. Memerlukan materi dan aturan resmi Diklat. Alur surat/kartu adalah SOP simulasi RP, bukan protokol klinis.
+Daftar course belum dapat diubah dari portal, dan modul bawaan yang dihapus belum dapat dipulihkan dari portal. Belum ada file upload materi, penilaian ujian, notifikasi kalender, roster mentor individual, atau katalog seragam aktual. Memerlukan materi dan aturan resmi Diklat. Alur surat/kartu adalah SOP simulasi RP, bukan protokol klinis.
