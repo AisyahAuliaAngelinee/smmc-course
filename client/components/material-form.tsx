@@ -1,8 +1,8 @@
 "use client";
 import { useState } from "react";
 import { ArrowRight, ArrowUp, ChevronDown, Plus, Trash2 } from "lucide-react";
+import type { Course } from "@/lib/courses";
 import {
-  courses,
   type MaterialFile,
   type MaterialStep,
   type Section,
@@ -26,18 +26,20 @@ export type MaterialData = {
   files?: MaterialFile[];
 };
 export default function MaterialForm({
+  courses,
   courseId,
   draft,
   busy,
   onSave,
 }: {
+  courses: Course[];
   courseId: string;
   // Diisi saat mengubah modul yang sudah ada.
   draft?: Module;
   busy: boolean;
   onSave: (data: MaterialData) => void;
 }) {
-  const { tr, tx } = usePreferences();
+  const { tr } = usePreferences();
   const [sections, setSections] = useState<DraftSection[]>(
     // Hanya tab pertama yang terbuka agar form panjang mudah dibaca.
     (draft?.sections || []).map((s, i) => ({ ...s, closed: i > 0 })),
@@ -48,7 +50,7 @@ export default function MaterialForm({
   const uploading = uploads > 0;
   // Isi teks boleh kosong bila ada langkah atau file.
   const optional = sections.length > 0 || files.length > 0;
-  const shared = draft ? sharedCourses(draft) : [];
+  const shared = draft ? sharedCourses(draft, courses) : [];
   const updateSection = (index: number, change: Partial<DraftSection>) =>
     setSections((all) =>
       all.map((s, i) => (i === index ? { ...s, ...change } : s)),
@@ -136,7 +138,7 @@ export default function MaterialForm({
       {shared.length > 1 && (
         <div className="info-box">
           {tr("Dipakai bersama di: ", "Shared by: ")}
-          {shared.map((c) => tx(c.title)).join(", ")}
+          {shared.map((c) => c.title).join(", ")}
         </div>
       )}
       {!draft?.builtin && (
@@ -144,11 +146,11 @@ export default function MaterialForm({
           Course
           <select
             name="courseId"
-            defaultValue={draft?.courseId || courseId || courses[0].id}
+            defaultValue={draft?.courseId || courseId || courses[0]?.id}
           >
             {courses.map((c) => (
               <option key={c.id} value={c.id}>
-                {tx(c.title)}
+                {c.title}
               </option>
             ))}
           </select>

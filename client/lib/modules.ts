@@ -1,3 +1,4 @@
+import type { Course } from "./courses";
 import {
   courses,
   guides,
@@ -99,6 +100,8 @@ export function courseModules(modules: Module[], courseId: string) {
     ...modules.filter((m) => !m.builtin && m.courseId === courseId),
   ];
 }
-// Course lain yang ikut berubah saat panduan bersama diubah atau dihapus.
-export const sharedCourses = (m: Module) =>
-  m.guide ? coursesWith(m.guide.id) : [];
+// Course yang ikut berubah saat panduan bersama diubah atau dihapus.
+export function sharedCourses(m: Module, visible: Course[]) {
+  const ids = m.guide ? coursesWith(m.guide.id).map((c) => c.id) : [];
+  return visible.filter((c) => ids.includes(c.id));
+}

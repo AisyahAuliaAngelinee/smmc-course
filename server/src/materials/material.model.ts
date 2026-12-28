@@ -1,16 +1,5 @@
 import { Schema, model } from "mongoose";
 import { z } from "zod";
-const courseIds = [
-  "trainee",
-  "student",
-  "gp",
-  "specialist",
-  "general",
-  "sop",
-  "uniforms",
-  "pricing",
-  "organization",
-] as const;
 const stepInput = z
   .object({
     title: z.string().trim().min(1).max(120),
@@ -37,7 +26,7 @@ const fileInput = z
   .strict();
 export const materialInput = z
   .object({
-    courseId: z.enum(courseIds),
+    courseId: z.string().regex(/^[a-z0-9-]{1,80}$/),
     title: z.string().trim().min(3).max(120),
     content: z.string().trim().max(20000),
     link: z
@@ -80,7 +69,7 @@ const section = new Schema(
 const schema = new Schema<Material>(
   {
     id: { type: String, required: true },
-    courseId: { type: String, enum: courseIds, required: true },
+    courseId: { type: String, required: true },
     title: { type: String, required: true },
     content: { type: String, default: "" },
     link: String,

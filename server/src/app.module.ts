@@ -6,6 +6,7 @@ import { AppointmentsModule } from "./appointments/appointments.module.js";
 import { AuthModule } from "./auth/auth.module.js";
 import { clientOrigin } from "./config.js";
 import { ContactModule } from "./contact/contact.module.js";
+import { CoursesModule } from "./courses/courses.module.js";
 import { DatabaseModule } from "./database/database.module.js";
 import { EventsModule } from "./events/events.module.js";
 import { MAX_FILE_BYTES, MAX_IMAGE_BYTES } from "./images/image.model.js";
@@ -18,6 +19,7 @@ import { MaterialsModule } from "./materials/materials.module.js";
     AuthModule,
     AnnouncementsModule,
     AppointmentsModule,
+    CoursesModule,
     EventsModule,
     ImagesModule,
     MaterialsModule,

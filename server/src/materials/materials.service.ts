@@ -1,6 +1,12 @@
-import { Inject, Injectable, NotFoundException } from "@nestjs/common";
+import {
+  BadRequestException,
+  Inject,
+  Injectable,
+  NotFoundException,
+} from "@nestjs/common";
 import { randomUUID } from "node:crypto";
 import type { Actor } from "../auth/auth.service.js";
+import { CourseModel, isBuiltinCourse } from "../courses/course.model.js";
 import { DatabaseService } from "../database/database.service.js";
 import {
   MaterialModel,
@@ -19,13 +25,22 @@ export class MaterialsService {
       .lean();
     return items.map((m) => (m.hidden ? { id: m.id, hidden: true } : m));
   }
+  private async checkCourse(id: string) {
+    const courses = await this.db.use(CourseModel);
+    const course = await courses.findOne({ id }).lean();
+    if (course ? course.hidden : !isBuiltinCourse(id))
+      throw new BadRequestException("Course tidak ditemukan.");
+  }
   async create(actor: Actor, data: MaterialInput) {
+    await this.checkCourse(data.courseId);
     const item = { ...data, id: randomUUID(), createdAt: new Date() };
     const materials = await this.db.use(MaterialModel);
     await materials.create({ ...item, createdBy: actor.userId });
     return item;
   }
   async update(actor: Actor, id: string, data: MaterialInput) {
+    // Panduan bawaan dipakai beberapa course, jadi course asalnya boleh sudah dihapus.
+    if (!isBuiltin(id)) await this.checkCourse(data.courseId);
     const materials = await this.db.use(MaterialModel);
     const item = await materials
       .findOneAndUpdate(

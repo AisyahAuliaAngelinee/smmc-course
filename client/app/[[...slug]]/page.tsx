@@ -1,7 +1,6 @@
+import { notFound } from "next/navigation";
 import Portal from "@/components/portal";
 import { courses, pageIds } from "@/lib/content";
-// Portal membaca halaman dari URL; alamat di luar daftar ini menghasilkan 404.
-export const dynamicParams = false;
 export function generateStaticParams() {
 	return [
 		{ slug: [] },
@@ -9,6 +8,20 @@ export function generateStaticParams() {
 		...courses.map((c) => ({ slug: ["course", c.id] })),
 	];
 }
-export default function Page() {
+// Course buatan pengelola tidak dikenal saat build, jadi keberadaannya diperiksa Portal.
+// Alamat lain di luar daftar menghasilkan 404.
+export default async function Page({
+	params,
+}: {
+	params: Promise<{ slug?: string[] }>;
+}) {
+	const { slug = [] } = await params;
+	const [page, courseId, ...rest] = slug;
+	const known =
+		!page ||
+		(courseId === undefined
+			? pageIds.includes(page)
+			: page === "course" && /^[a-z0-9-]{1,80}$/.test(courseId));
+	if (!known || rest.length) notFound();
 	return <Portal />;
 }

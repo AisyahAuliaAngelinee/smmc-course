@@ -8,6 +8,7 @@ import {
   Users,
 } from "lucide-react";
 import { Dialog } from "./ui/dialog";
+import { Button } from "./ui/button";
 import ManageActions from "./manage-actions";
 import { api } from "@/lib/api";
 import type { Appointment } from "@/lib/content";
@@ -46,6 +47,8 @@ export default function Calendar({
     [events, setEvents] = useState<Event[]>([]),
     // "new" untuk agenda baru, atau agenda yang sedang diubah.
     [form, setForm] = useState<Event | "new" | null>(null),
+    // Tanggal awal formulir saat event dibuat dari kotak tanggal.
+    [day, setDay] = useState(""),
     [selected, setSelected] = useState<Event | null>(null),
     [message, setMessage] = useState(""),
     [loadFailed, setLoadFailed] = useState(false),
@@ -56,6 +59,15 @@ export default function Calendar({
       .catch(() => setLoadFailed(true));
   }, [demo]);
   const draft = form === "new" ? null : form;
+  // Tanggal hari ini dalam WIB; tanggal yang sudah lewat tidak dapat dipilih.
+  const today = new Date().toLocaleDateString("en-CA", {
+    timeZone: "Asia/Jakarta",
+  });
+  function create(date = "") {
+    setMessage("");
+    setDay(date);
+    setForm("new");
+  }
   function save(list: Event[]) {
     setEvents(list);
     if (demo) localStorage.setItem("smmc-events", JSON.stringify(list));
@@ -76,13 +88,13 @@ export default function Calendar({
       if (draft) {
         if (!demo) await api("PUT", "/events/" + draft.id, data);
         save(events.map((x) => (x.id === draft.id ? { ...x, ...data } : x)));
-        setMessage(tr("Agenda diperbarui.", "Event updated."));
+        setMessage(tr("Event diperbarui.", "Event updated."));
       } else {
         const event = demo
           ? { ...data, id: crypto.randomUUID() }
           : { ...(await api("POST", "/events", data)), registeredCount: 0 };
         save([...events, event as Event]);
-        setMessage(tr("Agenda berhasil diterbitkan.", "Event published."));
+        setMessage(tr("Event berhasil diterbitkan.", "Event published."));
       }
       setForm(null);
       setSelected(null);
@@ -97,7 +109,7 @@ export default function Calendar({
       if (!demo) await api("DELETE", "/events/" + id);
       save(events.filter((e) => e.id !== id));
       setSelected(null);
-      setMessage(tr("Agenda dihapus.", "Event deleted."));
+      setMessage(tr("Event dihapus.", "Event deleted."));
     } catch (e) {
       setMessage(te((e as Error).message));
     }
@@ -140,6 +152,11 @@ export default function Calendar({
   }
   return (
     <>
+      {staff && (
+        <Button className="calendar-add" onClick={() => create()}>
+          <Plus size={17} /> {tr("Buat event", "Create event")}
+        </Button>
+      )}
       <div className="calendar-head">
         <h2>
           {month.toLocaleDateString(locale, {
@@ -148,16 +165,6 @@ export default function Calendar({
           })}
         </h2>
         <div className="inline-actions">
-          {staff && (
-            <button
-              onClick={() => {
-                setMessage("");
-                setForm("new");
-              }}
-            >
-              <Plus size={15} /> {tr("Agenda baru", "New event")}
-            </button>
-          )}
           <button
             aria-label={tr("Bulan sebelumnya", "Previous month")}
             onClick={() =>
@@ -219,6 +226,16 @@ export default function Calendar({
             return (
               <div className="day" key={i}>
                 <span>{i + 1}</span>
+                {staff && date >= today && (
+                  <button
+                    className="day-add"
+                    aria-label={`${tr("Buat event tanggal", "Create event on")} ${date}`}
+                    title={tr("Buat event", "Create event")}
+                    onClick={() => create(date)}
+                  >
+                    <Plus size={13} />
+                  </button>
+                )}
                 {events
                   .filter((e) => e.date === date)
                   .map((e) => (
@@ -259,8 +276,8 @@ export default function Calendar({
         title={
           form
             ? draft
-              ? tr("Ubah agenda", "Edit event")
-              : tr("Terbitkan agenda", "Publish event")
+              ? tr("Ubah event", "Edit event")
+              : tr("Terbitkan event", "Publish event")
             : selected?.title || "Agenda"
         }
         open={!!form || !!selected}
@@ -274,7 +291,7 @@ export default function Calendar({
         {form ? (
           <form onSubmit={submit}>
             <label>
-              {tr("Judul agenda", "Event title")}
+              {tr("Judul event", "Event title")}
               <input
                 name="title"
                 defaultValue={draft?.title}
@@ -310,7 +327,7 @@ export default function Calendar({
                 <input
                   name="date"
                   type="date"
-                  defaultValue={draft?.date}
+                  defaultValue={draft?.date ?? day}
                   required
                 />
               </label>
@@ -328,7 +345,7 @@ export default function Calendar({
             <button className="button" disabled={busy}>
               {draft
                 ? tr("Simpan perubahan", "Save changes")
-                : tr("Terbitkan agenda", "Publish event")}{" "}
+                : tr("Terbitkan event", "Publish event")}{" "}
               <CalendarDays size={16} />
             </button>
           </form>

@@ -585,6 +585,21 @@ h1 {
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 17px;
 }
+.course-item {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+.course-item .course-card {
+  flex: 1;
+}
+.toolbar-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
 .course-card {
   display: flex;
   flex-direction: column;
@@ -956,6 +971,18 @@ td small {
   width: 100%;
   margin-top: 7px;
   overflow-wrap: anywhere;
+}
+.calendar-add {
+  margin-bottom: 20px;
+}
+.day .day-add {
+  display: grid;
+  place-items: center;
+  float: right;
+  width: 24px;
+  height: 24px;
+  margin: -5px -5px 0 0;
+  padding: 0;
 }
 .anatomy-empty {
   min-height: 420px;

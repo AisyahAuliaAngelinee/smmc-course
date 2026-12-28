@@ -575,6 +575,63 @@ test("lampiran: pratinjau atau unduh sesuai jenis, dan nama aman", async () => {
   });
   assert.equal("files" in saved.json, false);
 });
+test("course: tambah, ubah, hapus, dan pemeriksaan materi", async () => {
+  const staff = await login("staf"),
+    guest = browser();
+  const data = {
+    title: "Farmasi",
+    category: "Obat",
+    desc: "Pengelolaan obat.",
+    group: "topics",
+    color: "blue",
+    icon: "book",
+  };
+  const list = async () => (await guest("GET", "/courses")).json;
+  assert.equal((await guest("POST", "/courses", data)).status, 401);
+  assert.equal(
+    (await staff("POST", "/courses", { ...data, icon: "x" })).status,
+    400,
+  );
+  const { id } = (await staff("POST", "/courses", data)).json;
+  assert.match(id, /^farmasi-[0-9a-f]{6}$/);
+  const url = "/courses/" + id;
+  assert.equal((await guest("PUT", url, data)).status, 401);
+  assert.equal((await guest("DELETE", url)).status, 401);
+  const material = {
+    courseId: id,
+    title: "Dosis obat",
+    content: "Isi materi dosis.",
+  };
+  assert.equal((await staff("POST", "/materials", material)).status, 201);
+  assert.equal(
+    (await staff("POST", "/materials", { ...material, courseId: "tidak-ada" }))
+      .status,
+    400,
+  );
+  const edited = await staff("PUT", url, {
+    ...data,
+    title: "Apotek",
+    lessons: 3,
+  });
+  assert.deepEqual([edited.json.title, edited.json.lessons], ["Apotek", 3]);
+  assert.equal("lessons" in (await staff("PUT", url, data)).json, false);
+  // Course bawaan diubah lewat ID aslinya; ID asing tidak membuat course baru.
+  assert.equal((await staff("PUT", "/courses/gp", data)).status, 200);
+  assert.equal((await staff("PUT", "/courses/asing", data)).status, 404);
+  assert.equal((await staff("DELETE", "/courses/asing")).status, 404);
+  assert.equal((await staff("DELETE", "/courses/specialist")).status, 200);
+  assert.equal((await staff("DELETE", url)).status, 200);
+  assert.equal((await staff("DELETE", url)).status, 404);
+  assert.equal((await staff("PUT", url, data)).status, 404);
+  assert.deepEqual(
+    (await list())
+      .filter((c: { hidden?: boolean }) => c.hidden)
+      .map((c: { id: string }) => c.id)
+      .sort(),
+    [id, "specialist"],
+  );
+  assert.equal((await staff("POST", "/materials", material)).status, 400);
+});
 test("kapasitas agenda tidak boleh kurang dari jumlah peserta", async () => {
   const staff = await login("staf");
   const event = {

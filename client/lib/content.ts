@@ -503,6 +503,19 @@ export type Appointment = {
 export type MaterialStep = { title: string; text: string; image?: string };
 // Satu bagian berisi langkah berurutan; beberapa bagian tampil sebagai tab.
 export type Section = { label: string; steps: MaterialStep[] };
+// Course buatan pengelola atau perubahan course bawaan yang tersimpan di server.
+export type SavedCourse = {
+  id: string;
+  title: string;
+  category: string;
+  desc: string;
+  group: "levels" | "topics";
+  color: string;
+  icon: string;
+  lessons?: number;
+  duration?: string;
+  hidden?: boolean;
+};
 export type MaterialFile = { name: string; url: string; size: number };
 export type Material = {
   id: string;
@@ -561,6 +574,7 @@ export const serverMessages: Record<string, string> = {
   "Channel bukan bagian dari server SMMC":
     "The channel is not part of the SMMC server",
   "Data tidak valid": "Invalid data",
+  "Course tidak ditemukan.": "Course not found.",
   "Data tidak ditemukan": "This item no longer exists",
   "Discord login gagal": "Discord login failed",
   "Discord sementara tidak tersedia. Coba lagi.":
