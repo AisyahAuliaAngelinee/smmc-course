@@ -165,6 +165,13 @@ export type Appointment = {
   status: string;
   name?: string;
 };
+export type Material = {
+  id: string;
+  courseId: string;
+  title: string;
+  content: string;
+  link?: string;
+};
 export const demoAppointments: Appointment[] = [
   {
     id: "demo-1",

@@ -54,6 +54,10 @@ Nilai rahasia tidak didokumentasikan.
 
 Buat application OAuth dan bot di Discord Developer Portal. Daftarkan redirect URI sesuai server/.env. Undang bot ke server; berikan View Channel dan Send Messages untuk chat-ooc. Pastikan bot boleh mention role Direksi. Salin ID role dan channel menggunakan Developer Mode. Portal memeriksa role berdasarkan ID, bukan nama. Jangan gunakan permission Administrator bila tidak diperlukan.
 
+## Akses
+
+Semua fitur dapat dipakai tanpa login. Login Discord sebagai Diklat (role DIREKSI, atau Staff Management + FTO) wajib untuk menambah materi, menerbitkan agenda, dan memutuskan appointment. Pada mode demo, tombol "Untuk Diklat" hanya simulasi dan tidak memerlukan login.
+
 ## Anatomi
 
 Jalankan `node scripts/setup-anatomy.mjs` setelah jaringan tersedia. Skrip mengambil repository yang diminta, menjalankan build upstream, lalu menyalin dist ke client/public/anatomy. Set NEXT_PUBLIC_ANATOMY_URL=/anatomy/index.html dan restart client. Atribusi upstream dipertahankan. Jangan commit folder vendor atau menghapus atribusi model.
@@ -65,7 +69,7 @@ pnpm check
 pnpm test
 ```
 
-Gunakan akun tanpa role, Staff Management, dan Direksi untuk memeriksa penolakan akses dan perbedaan hak. Uji bentrok slot, penolakan/cancel, logout, OAuth state kedaluwarsa, tampilan mobile, keyboard dialog, dan kanvas.
+Gunakan browser tanpa login serta akun tanpa role, Staff Management, dan Direksi untuk memeriksa bahwa hanya Diklat yang dapat menambah materi dan agenda. Uji bentrok slot, penolakan/cancel, logout, OAuth state kedaluwarsa, tampilan mobile, keyboard dialog, dan kanvas.
 
 ## Vercel
 

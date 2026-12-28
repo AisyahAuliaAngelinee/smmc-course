@@ -6,16 +6,16 @@ Portal pembelajaran GTA RP Rumah Sakit Satu Mimpi. Identitas visual emerald #1F7
 
 ## Pengguna dan akses
 
-- Viewer: membaca panduan publik tanpa login. Tidak dapat mengakses appointment pribadi.
-- Murid: anggota guild Discord 1409145995350245438 dengan role Staff Management.
-- FTO/Diklat: DIREKSI, atau Staff Management yang juga memiliki role FTO terkonfigurasi.
-- Role diperiksa ulang melalui Discord pada API portal. Pilihan tampilan demo hanya ada bila NEXT_PUBLIC_DEMO_MODE=true; pilihan tersebut tidak memberikan otorisasi backend.
-- Permohonan akses: identifikasi Discord, form Nama / Role, bot mengirim ke channel chat-ooc dengan mention terbatas pada role DIREKSI. Maksimal satu permohonan per lima menit. Form role merupakan permohonan, bukan pemberian hak akses.
+- Tamu: semua fitur terbuka tanpa login (course, materi, appointment, calendar, anatomi, kanvas, hubungi Direksi). Dikenali lewat cookie tamu; hanya melihat dan membatalkan appointment miliknya di browser yang sama. Nama wajib diisi saat membuat appointment.
+- Murid: pengunjung yang login Discord tanpa hak pengelola; hak aksesnya sama dengan tamu.
+- FTO/Diklat: DIREKSI, atau Staff Management yang juga memiliki role FTO terkonfigurasi. Wajib login untuk menambah materi, menerbitkan agenda, dan memutuskan appointment.
+- Role diperiksa ulang melalui Discord pada API portal. Tombol "Untuk Diklat" membuka login Discord; bila NEXT_PUBLIC_DEMO_MODE=true tombol hanya mengganti tampilan simulasi dan tidak memberikan otorisasi backend.
+- Permohonan akses: form Nama / Role, bot mengirim ke channel chat-ooc dengan mention terbatas pada role DIREKSI. Maksimal satu permohonan per lima menit per pengunjung dan satu per 30 detik untuk seluruh portal. Form role merupakan permohonan, bukan pemberian hak akses.
 
 ## Modul
 
 1. Overview: hero pembelajaran, empat jenjang course, progress lokal, agenda, panduan operasional.
-2. Course: Trainee, Medical Student, General Practitioner, Specialist; pencarian; daftar materi; panduan kartu dan surat dari referensi. Jumlah dan durasi adalah rancangan, bukan klaim materi lengkap.
+2. Course: Trainee, Medical Student, General Practitioner, Specialist; pencarian; daftar materi; panduan kartu dan surat dari referensi. Diklat dapat menambah materi (judul, isi, tautan opsional) yang langsung terbit untuk umum. Jumlah dan durasi adalah rancangan, bukan klaim materi lengkap.
 3. Appointment: pengajuan pembelajaran, konsultasi, atau ujian kenaikan; murid melihat data sendiri; pengelola melihat dan memutuskan pengajuan. Slot satu jam, WIB, maksimal setahun mendatang, unik per mentor/tanggal/jam.
 4. Calendar: tampilan bulanan appointment, navigasi bulan. Diklat dapat menerbitkan pelatihan, pendaftaran calon baru, atau ujian bersama dengan kapasitas; murid dapat mendaftar.
 5. Anatomy: iframe viewer Human Atlas 3D dari URL terkonfigurasi. Skrip integrasi menyalin hasil build upstream beserta atribusi. Aset belum tersedia sampai proses unduh/build selesai.
@@ -23,11 +23,11 @@ Portal pembelajaran GTA RP Rumah Sakit Satu Mimpi. Identitas visual emerald #1F7
 
 ## Data MongoDB
 
-events (kapasitas dan peserta, pendaftaran atomik), sessions (TTL 8 jam), oauth (TTL 10 menit), limits (TTL), appointments (unique partial index pada slot active). Session cookie HttpOnly, SameSite=Lax, Secure production; pemeriksaan Origin pada mutasi. OAuth state sekali pakai. Token bot/secret hanya di backend.
+materials (materi Diklat), events (kapasitas dan peserta, pendaftaran atomik), sessions (TTL 8 jam), oauth (TTL 10 menit), limits (TTL), appointments (unique partial index pada slot active). Session cookie HttpOnly, SameSite=Lax, Secure production; pemeriksaan Origin pada mutasi. OAuth state sekali pakai. Token bot/secret hanya di backend.
 
 ## API
 
-GET /api/health; GET /api/auth/discord; GET /api/auth/callback; GET /api/me; POST /api/logout; GET/POST /api/appointments; PATCH /api/appointments/:id; POST /api/contact; GET/POST /api/events; POST /api/events/:id/join.
+GET /api/health; GET /api/auth/discord; GET /api/auth/callback; GET /api/me; POST /api/logout; GET/POST /api/appointments; PATCH /api/appointments/:id; POST /api/contact; GET/POST /api/materials; GET/POST /api/events; POST /api/events/:id/join.
 
 ## Deployment
 
@@ -35,4 +35,4 @@ Dua Vercel projects, root client dan server. Proxy Next /api menuju backend. Mon
 
 ## Batas versi awal
 
-Belum ada editor penerbitan course, file upload materi, penilaian ujian, notifikasi kalender, roster mentor individual, atau katalog seragam aktual. Memerlukan materi dan aturan resmi Diklat. Alur surat/kartu adalah SOP simulasi RP, bukan protokol klinis.
+Belum ada edit/hapus materi, file upload materi, penilaian ujian, notifikasi kalender, roster mentor individual, atau katalog seragam aktual. Memerlukan materi dan aturan resmi Diklat. Alur surat/kartu adalah SOP simulasi RP, bukan protokol klinis.

@@ -38,6 +38,7 @@ import {
   guides,
   demoAppointments,
   type Appointment,
+  type Material,
 } from "@/lib/content";
 const Whiteboard = dynamic(() => import("./whiteboard"), {
   ssr: false,
@@ -71,6 +72,8 @@ export default function Portal() {
     [appointments, setAppointments] = useState<Appointment[]>(
       demo ? demoAppointments : [],
     ),
+    [materials, setMaterials] = useState<Material[]>([]),
+    [materialId, setMaterialId] = useState(""),
     [done, setDone] = useState<string[]>([]),
     [user, setUser] = useState<any>(null),
     [busy, setBusy] = useState(false);
@@ -94,19 +97,25 @@ export default function Portal() {
       try {
         const a = localStorage.getItem("smmc-appointments");
         if (a) setAppointments(JSON.parse(a));
+        setMaterials(
+          JSON.parse(localStorage.getItem("smmc-materials") || "[]"),
+        );
       } catch {}
     } else {
       fetch("/api/me")
         .then((r) => (r.ok ? r.json() : null))
         .then((u) => {
           setUser(u);
-          if (u) {
-            setRole(u.role);
-            fetch("/api/appointments")
-              .then((r) => r.json())
-              .then((a) => Array.isArray(a) && setAppointments(a));
-          }
+          if (u) setRole(u.role);
         })
+        .catch(() => {});
+      fetch("/api/appointments")
+        .then((r) => r.json())
+        .then((a) => Array.isArray(a) && setAppointments(a))
+        .catch(() => {});
+      fetch("/api/materials")
+        .then((r) => r.json())
+        .then((m) => Array.isArray(m) && setMaterials(m))
         .catch(() => {});
     }
   }, []);
@@ -117,14 +126,6 @@ export default function Portal() {
     }
   }, [toast]);
   function go(p: string) {
-    if (
-      !demo &&
-      !user?.role?.match(/^(staff|student)$/) &&
-      ["appointment", "calendar", "anatomy"].includes(p)
-    ) {
-      setToast("Masuk dengan Discord untuk membuka portal.");
-      return;
-    }
     setPage(p);
     setSearch("");
     setMenu(false);
@@ -179,6 +180,37 @@ export default function Portal() {
       setBusy(false);
     }
   }
+  async function submitMaterial(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    setBusy(true);
+    const { link, ...fields } = Object.fromEntries(
+      new FormData(e.currentTarget),
+    );
+    const data = link ? { ...fields, link } : fields;
+    try {
+      let item = { ...data, id: crypto.randomUUID() } as Material;
+      if (!demo) {
+        const r = await fetch("/api/materials", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(data),
+        });
+        if (!r.ok)
+          throw Error((await r.json()).message || "Materi gagal disimpan");
+        item = await r.json();
+      }
+      const updated = [...materials, item];
+      setMaterials(updated);
+      if (demo) localStorage.setItem("smmc-materials", JSON.stringify(updated));
+      setSelected(item.courseId);
+      setModal("course");
+      setToast("Materi berhasil diterbitkan.");
+    } catch (e) {
+      setToast((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
   async function changeStatus(id: string, status: string) {
     try {
       if (!demo) {
@@ -219,11 +251,13 @@ export default function Portal() {
     }
   }
   const activeCourse = courses.find((c) => c.id === selected),
-    guide = guides.find((g) => g.id === selected);
+    guide = guides.find((g) => g.id === selected),
+    activeMaterial = materials.find((m) => m.id === materialId),
+    courseMaterials = materials.filter((m) => m.courseId === selected);
   const filtered = courses.filter((c) =>
     (c.title + " " + c.desc).toLowerCase().includes(search.toLowerCase()),
   );
-  const accessible = demo || user?.role === "student" || user?.role === "staff";
+  const staff = role === "staff";
   return (
     <div className="app-shell">
       <aside className={menu ? "sidebar mobile-open" : "sidebar"}>
@@ -262,9 +296,7 @@ export default function Portal() {
         <div className="sidebar-bottom">
           <span className="avatar">{role === "staff" ? "DK" : "SM"}</span>
           <div>
-            <strong>
-              {demo ? "Preview SMMC" : user?.name || "Pengunjung"}
-            </strong>
+            <strong>{demo ? "Preview SMMC" : user?.name || "Tamu"}</strong>
             <small>
               {demo
                 ? "Demo workspace"
@@ -305,14 +337,23 @@ export default function Portal() {
           </div>
           <div className="header-actions">
             {demo && (
-              <select
-                aria-label="Ganti tampilan demo"
-                value={role}
-                onChange={(e) => setRole(e.target.value)}
+              <button
+                className={
+                  staff ? "button button-sm secondary" : "button button-sm"
+                }
+                onClick={() => {
+                  setRole(staff ? "student" : "staff");
+                  setModal(null);
+                }}
               >
-                <option value="student">Demo · Murid</option>
-                <option value="staff">Demo · FTO / Diklat</option>
-              </select>
+                {staff ? <LogOut size={15} /> : <GraduationCap size={15} />}
+                {staff ? "Keluar Diklat" : "Untuk Diklat"}
+              </button>
+            )}
+            {!demo && !user && (
+              <a className="button button-sm" href="/api/auth/discord">
+                <GraduationCap size={15} /> Untuk Diklat
+              </a>
             )}
             <span className="header-divider" />
             <span className="avatar small">SM</span>
@@ -324,26 +365,6 @@ export default function Portal() {
               <span className="status-dot" /> Preview lokal · Data simulasi{" "}
               <span>Learn. Practice. Care.</span>
             </div>
-          )}
-          {!accessible && (
-            <section className="access-panel">
-              <ShieldCheck size={38} />
-              <h1>Ruang belajar tenaga medis SMMC.</h1>
-              <p>
-                Jelajahi panduan publik atau masuk dengan Discord. Portal
-                memerlukan keanggotaan server dan role DIREKSI atau Staff
-                Management.
-              </p>
-              <a className="button" href="/api/auth/discord">
-                Masuk dengan Discord <ArrowRight size={17} />
-              </a>
-              <button
-                className="button secondary"
-                onClick={() => setModal("contact")}
-              >
-                Hubungi Direksi
-              </button>
-            </section>
           )}
           <AnimatePresence mode="wait">
             <motion.div
@@ -633,7 +654,18 @@ export default function Portal() {
                         onChange={(e) => setSearch(e.target.value)}
                       />
                     </div>
-                    <span>{filtered.length} learning paths</span>
+                    {staff ? (
+                      <Button
+                        onClick={() => {
+                          setSelected("");
+                          setModal("add-material");
+                        }}
+                      >
+                        <Plus size={17} /> Tambah materi
+                      </Button>
+                    ) : (
+                      <span>{filtered.length} learning paths</span>
+                    )}
                   </div>
                   <div className="course-grid large">
                     {filtered.map((c) => {
@@ -703,6 +735,7 @@ export default function Portal() {
                           <tr key={a.id}>
                             <td>
                               <strong>{a.title}</strong>
+                              {staff && a.name && <small>{a.name}</small>}
                             </td>
                             <td>{a.type}</td>
                             <td>
@@ -847,7 +880,11 @@ export default function Portal() {
                 ? "Buat appointment"
                 : modal === "contact"
                   ? "Hubungi Direksi"
-                  : "Kanvas anotasi"
+                  : modal === "material"
+                    ? activeMaterial?.title || "Materi"
+                    : modal === "add-material"
+                      ? "Tambah materi"
+                      : "Kanvas anotasi"
         }
         open={!!modal}
         onOpenChange={(o) => !o && setModal(null)}
@@ -886,7 +923,36 @@ export default function Portal() {
                   <ChevronRight size={18} />
                 </button>
               ))}
+              {courseMaterials.map((m, i) => (
+                <button
+                  key={m.id}
+                  onClick={() => {
+                    setMaterialId(m.id);
+                    setModal("material");
+                  }}
+                >
+                  <span className="lesson-number">
+                    {String(activeCourse.topics.length + i + 1).padStart(
+                      2,
+                      "0",
+                    )}
+                  </span>
+                  <span>
+                    {m.title}
+                    <small>Materi Diklat tersedia</small>
+                  </span>
+                  <ChevronRight size={18} />
+                </button>
+              ))}
             </div>
+            {staff && (
+              <button
+                className="button material-add"
+                onClick={() => setModal("add-material")}
+              >
+                <Plus size={16} /> Tambah materi
+              </button>
+            )}
             <button
               className="button secondary"
               onClick={() => {
@@ -896,6 +962,73 @@ export default function Portal() {
               Jadwalkan sesi dengan FTO <CalendarDays size={16} />
             </button>
           </>
+        )}
+        {modal === "material" && activeMaterial && (
+          <>
+            <p className="material-content">{activeMaterial.content}</p>
+            {activeMaterial.link && (
+              <a
+                className="button"
+                href={activeMaterial.link}
+                target="_blank"
+                rel="noreferrer"
+              >
+                Buka lampiran <ExternalLink size={16} />
+              </a>
+            )}
+            <button
+              className="button secondary"
+              onClick={() => setModal("course")}
+            >
+              Kembali ke course
+            </button>
+          </>
+        )}
+        {modal === "add-material" && staff && (
+          <form onSubmit={submitMaterial}>
+            <p className="modal-intro">
+              Materi yang diterbitkan dapat langsung dibaca oleh semua
+              pengunjung.
+            </p>
+            <label>
+              Course
+              <select name="courseId" defaultValue={selected || courses[0].id}>
+                {courses.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.title}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              Judul materi
+              <input name="title" required minLength={3} maxLength={120} />
+            </label>
+            <label>
+              Isi materi
+              <textarea
+                name="content"
+                required
+                minLength={10}
+                maxLength={20000}
+                rows={8}
+              />
+            </label>
+            <label>
+              Tautan lampiran (opsional)
+              <input
+                name="link"
+                type="url"
+                pattern="https?://.+"
+                maxLength={500}
+                placeholder="https://"
+              />
+            </label>
+            <button className="button" disabled={busy}>
+              {busy ? "Menyimpan…" : "Terbitkan materi"}
+              <ArrowRight size={16} />
+            </button>
+          </form>
         )}
         {modal === "guide" && guide && (
           <>
@@ -914,89 +1047,91 @@ export default function Portal() {
               ))}
             </div>
             <div className="info-box">{guide.extra}</div>
-            {accessible && (
-              <button
-                className="button"
-                onClick={() => {
-                  const updated = done.includes(guide.id)
-                    ? done
-                    : [...done, guide.id];
-                  setDone(updated);
-                  localStorage.setItem(
-                    "smmc-progress",
-                    JSON.stringify(updated),
-                  );
-                  setToast("Panduan ditandai selesai di perangkat ini.");
-                }}
-              >
-                <Check size={17} />
-                {done.includes(guide.id)
-                  ? "Sudah dipelajari"
-                  : "Tandai sudah dipelajari"}
-              </button>
-            )}
+            <button
+              className="button"
+              onClick={() => {
+                const updated = done.includes(guide.id)
+                  ? done
+                  : [...done, guide.id];
+                setDone(updated);
+                localStorage.setItem("smmc-progress", JSON.stringify(updated));
+                setToast("Panduan ditandai selesai di perangkat ini.");
+              }}
+            >
+              <Check size={17} />
+              {done.includes(guide.id)
+                ? "Sudah dipelajari"
+                : "Tandai sudah dipelajari"}
+            </button>
           </>
         )}
-        {modal === "appointment" &&
-          (accessible ? (
-            <form onSubmit={submitAppointment}>
-              <p className="modal-intro">
-                Pilih waktu yang kamu inginkan. Tim Diklat akan mengonfirmasi
-                jadwalmu.
-              </p>
+        {modal === "appointment" && (
+          <form onSubmit={submitAppointment}>
+            <p className="modal-intro">
+              Pilih waktu yang kamu inginkan. Tim Diklat akan mengonfirmasi
+              jadwalmu.
+            </p>
+            {!demo && !user && (
               <label>
-                Judul agenda
+                Nama kamu
                 <input
-                  name="title"
+                  name="name"
                   required
-                  maxLength={120}
-                  placeholder="Contoh: Evaluasi kenaikan Medical Student"
+                  minLength={2}
+                  maxLength={80}
+                  placeholder="Nama karakter di server"
                 />
               </label>
-              <div className="form-grid">
-                <label>
-                  Jenis appointment
-                  <select name="type">
-                    <option>Pembelajaran</option>
-                    <option>Ujian kenaikan jabatan</option>
-                    <option>Konsultasi materi</option>
-                  </select>
-                </label>
-                <label>
-                  Mentor
-                  <select name="mentor">
-                    <option>Tim FTO</option>
-                    <option>Tim Diklat</option>
-                    <option>Direksi</option>
-                  </select>
-                </label>
-                <label>
-                  Tanggal
-                  <input
-                    name="date"
-                    type="date"
-                    required
-                    min={new Date().toLocaleDateString("en-CA", {
-                      timeZone: "Asia/Jakarta",
-                    })}
-                  />
-                </label>
-                <label>
-                  Waktu (WIB)
-                  <input name="time" type="time" step="3600" required />
-                </label>
-              </div>
-              <button className="button" disabled={busy}>
-                {busy ? "Menyimpan…" : "Ajukan appointment"}
-                <ArrowRight size={16} />
-              </button>
-            </form>
-          ) : (
-            <p>
-              Masuk dengan Discord dan role yang sesuai untuk membuat
-              appointment.
-            </p>
-          ))}
+            )}
+            <label>
+              Judul agenda
+              <input
+                name="title"
+                required
+                minLength={3}
+                maxLength={120}
+                placeholder="Contoh: Evaluasi kenaikan Medical Student"
+              />
+            </label>
+            <div className="form-grid">
+              <label>
+                Jenis appointment
+                <select name="type">
+                  <option>Pembelajaran</option>
+                  <option>Ujian kenaikan jabatan</option>
+                  <option>Konsultasi materi</option>
+                </select>
+              </label>
+              <label>
+                Mentor
+                <select name="mentor">
+                  <option>Tim FTO</option>
+                  <option>Tim Diklat</option>
+                  <option>Direksi</option>
+                </select>
+              </label>
+              <label>
+                Tanggal
+                <input
+                  name="date"
+                  type="date"
+                  required
+                  min={new Date().toLocaleDateString("en-CA", {
+                    timeZone: "Asia/Jakarta",
+                  })}
+                />
+              </label>
+              <label>
+                Waktu (WIB)
+                <input name="time" type="time" step="3600" required />
+              </label>
+            </div>
+            <button className="button" disabled={busy}>
+              {busy ? "Menyimpan…" : "Ajukan appointment"}
+              <ArrowRight size={16} />
+            </button>
+          </form>
+        )}
         {modal === "contact" && (
           <form onSubmit={contact}>
             <p className="modal-intro">
@@ -1008,6 +1143,7 @@ export default function Portal() {
               <input
                 name="name"
                 required
+                minLength={2}
                 maxLength={80}
                 placeholder="Nama karakter di server"
               />
@@ -1024,16 +1160,10 @@ export default function Portal() {
               <br />
               Role: [Staff management/Direksi]
             </div>
-            {!demo && !user ? (
-              <a className="button" href="/api/auth/discord">
-                Identifikasi melalui Discord
-              </a>
-            ) : (
-              <button className="button" disabled={busy}>
-                {busy ? "Mengirim…" : "Kirim permohonan"}
-                <MessageCircle size={17} />
-              </button>
-            )}
+            <button className="button" disabled={busy}>
+              {busy ? "Mengirim…" : "Kirim permohonan"}
+              <MessageCircle size={17} />
+            </button>
           </form>
         )}
         {modal === "board" && (

@@ -131,13 +131,54 @@ async function member(req: Request) {
     : "viewer";
   return { ...s, role, name: m?.nick || s.name };
 }
-async function portal(req: Request) {
-  const s = await member(req);
-  if (s.role === "viewer")
-    throw new ForbiddenException(
-      "Keanggotaan server dan role DIREKSI atau Staff Management diperlukan",
-    );
-  return s;
+type Actor = {
+  userId: string;
+  name: string;
+  role: string;
+  guest: boolean;
+  // Semua identitas pemilik data: akun Discord dan/atau cookie tamu browser ini.
+  ids: string[];
+};
+const guestId = (key: string) => "guest:" + hash(key);
+// Portal terbuka untuk umum; pengunjung tanpa login dikenali lewat cookie tamu.
+async function actor(req: Request): Promise<Actor> {
+  const key = cookie(req, "smmc_guest");
+  const ids = key ? [guestId(key)] : [];
+  try {
+    const m = await member(req);
+    return {
+      userId: m.userId,
+      name: m.name,
+      role: m.role,
+      guest: false,
+      ids: [m.userId, ...ids],
+    };
+  } catch (e) {
+    if (!(e instanceof UnauthorizedException)) throw e;
+  }
+  return {
+    userId: ids[0] || "",
+    name: "Tamu",
+    role: "guest",
+    guest: true,
+    ids,
+  };
+}
+// Dipakai pada mutasi: menerbitkan cookie tamu bila pengunjung belum punya identitas.
+async function writer(req: Request, res: Response): Promise<Actor> {
+  const a = await actor(req);
+  if (a.userId) return a;
+  const key = token();
+  setCookie(res, "smmc_guest", key, 365 * 86400000);
+  return { ...a, userId: guestId(key), ids: [guestId(key)] };
+}
+async function diklat(req: Request) {
+  const a = await actor(req);
+  if (a.guest)
+    throw new UnauthorizedException("Masuk sebagai Diklat untuk melanjutkan.");
+  if (a.role !== "staff")
+    throw new ForbiddenException("Hanya Diklat yang dapat melakukan ini.");
+  return a;
 }
 async function rate(key: string, seconds: number) {
   const d = await db();
@@ -146,12 +187,10 @@ async function rate(key: string, seconds: number) {
     .collection("limits")
     .deleteOne({ _id: key as any, expiresAt: { $lte: now } });
   try {
-    await d
-      .collection("limits")
-      .insertOne({
-        _id: key as any,
-        expiresAt: new Date(Date.now() + seconds * 1000),
-      });
+    await d.collection("limits").insertOne({
+      _id: key as any,
+      expiresAt: new Date(Date.now() + seconds * 1000),
+    });
   } catch (e: any) {
     if (e.code === 11000)
       throw new HttpException("Tunggu sebelum mengirim kembali.", 429);
@@ -169,6 +208,18 @@ const appointment = z
     mentor: z.enum(["Tim FTO", "Tim Diklat", "Direksi"]),
     date: z.string(),
     time: z.string(),
+    name: z.string().trim().min(2).max(80).optional(),
+  })
+  .strict();
+const material = z
+  .object({
+    courseId: z.enum(["trainee", "student", "gp", "specialist"]),
+    title: z.string().trim().min(3).max(120),
+    content: z.string().trim().min(10).max(20000),
+    link: z
+      .url({ protocol: /^https?$/ })
+      .max(500)
+      .optional(),
   })
   .strict();
 function loginFailed(res: Response, e: unknown) {
@@ -214,14 +265,10 @@ class ApiController {
       "DISCORD_GUILD_ID",
     );
     const state = token();
-    await (
-      await db()
-    )
-      .collection("oauth")
-      .insertOne({
-        key: hash(state),
-        expiresAt: new Date(Date.now() + 600000),
-      });
+    await (await db()).collection("oauth").insertOne({
+      key: hash(state),
+      expiresAt: new Date(Date.now() + 600000),
+    });
     setCookie(res, "smmc_oauth", state, 600000);
     const q = new URLSearchParams({
       client_id: env.DISCORD_CLIENT_ID!,
@@ -276,14 +323,12 @@ class ApiController {
     const old = cookie(req, "smmc_session");
     if (old) await d.collection("sessions").deleteOne({ key: hash(old) });
     const key = token();
-    await d
-      .collection<Session>("sessions")
-      .insertOne({
-        key: hash(key),
-        userId: u.id,
-        name: u.global_name || u.username,
-        expiresAt: new Date(Date.now() + 8 * 3600000),
-      });
+    await d.collection<Session>("sessions").insertOne({
+      key: hash(key),
+      userId: u.id,
+      name: u.global_name || u.username,
+      expiresAt: new Date(Date.now() + 8 * 3600000),
+    });
     setCookie(res, "smmc_session", key, 8 * 3600000);
     res.redirect(origin);
   }
@@ -301,10 +346,10 @@ class ApiController {
     res.json({ ok: true });
   }
   @Get("appointments") async list(@Req() req: Request) {
-    const s = await portal(req);
+    const s = await actor(req);
     return (await db())
       .collection("appointments")
-      .find(s.role === "staff" ? {} : { userId: s.userId }, {
+      .find(s.role === "staff" ? {} : { userId: { $in: s.ids } }, {
         projection: { _id: 0 },
       })
       .sort({ date: 1, time: 1 })
@@ -313,20 +358,23 @@ class ApiController {
   }
   @Post("appointments") async create(
     @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
     @Body() body: unknown,
   ) {
-    const s = await portal(req);
-    const data = validate(appointment, body);
+    const { name, ...data } = validate(appointment, body);
     if (!futureDate(data.date, data.time))
       throw new BadRequestException(
         "Pilih jam bulat pada tanggal mendatang, maksimal satu tahun.",
       );
+    const s = await writer(req, res);
+    if (s.guest && !name)
+      throw new BadRequestException("Isi nama agar mentor dapat mengenalimu.");
     await rate("appointment:" + s.userId, 10);
     const a = {
       ...data,
       id: randomUUID(),
       userId: s.userId,
-      name: s.name,
+      name: s.guest ? `${name} (tamu)` : s.name,
       status: "Menunggu",
       active: true,
       createdAt: new Date(),
@@ -347,7 +395,7 @@ class ApiController {
     @Param("id") id: string,
     @Body() body: unknown,
   ) {
-    const s = await portal(req);
+    const s = await actor(req);
     const { status } = validate(
       z
         .object({ status: z.enum(["Disetujui", "Ditolak", "Dibatalkan"]) })
@@ -356,29 +404,27 @@ class ApiController {
     );
     const d = await db();
     const a = await d.collection("appointments").findOne({ id });
-    if (!a || !allowedTransition(s.role, a.userId === s.userId, status))
+    if (!a || !allowedTransition(s.role, s.ids.includes(a.userId), status))
       throw new ForbiddenException();
     if (a.status !== "Menunggu")
       throw new ConflictException("Appointment sudah diproses");
-    const changed = await d
-      .collection("appointments")
-      .updateOne(
-        { id, status: "Menunggu" },
-        {
-          $set: {
-            status,
-            active: status === "Disetujui",
-            updatedAt: new Date(),
-            reviewedBy: s.userId,
-          },
+    const changed = await d.collection("appointments").updateOne(
+      { id, status: "Menunggu" },
+      {
+        $set: {
+          status,
+          active: status === "Disetujui",
+          updatedAt: new Date(),
+          reviewedBy: s.userId,
         },
-      );
+      },
+    );
     if (!changed.modifiedCount)
       throw new ConflictException("Appointment telah diperbarui");
     return { ok: true };
   }
   @Get("events") async events(@Req() req: Request) {
-    const s = await portal(req);
+    const s = await actor(req);
     return (await db())
       .collection("events")
       .find(
@@ -389,7 +435,7 @@ class ApiController {
               .slice(0, 10),
           },
         },
-        { projection: { _id: 0 } },
+        { projection: { _id: 0, createdBy: 0 } },
       )
       .sort({ date: 1 })
       .limit(200)
@@ -401,7 +447,7 @@ class ApiController {
           return {
             ...event,
             registeredCount: list.length,
-            registered: list.includes(s.userId),
+            registered: s.ids.some((id) => list.includes(id)),
           };
         }),
       );
@@ -410,8 +456,7 @@ class ApiController {
     @Req() req: Request,
     @Body() body: unknown,
   ) {
-    const s = await portal(req);
-    if (s.role !== "staff") throw new ForbiddenException();
+    const s = await diklat(req);
     const v = validate(
       z
         .object({
@@ -441,30 +486,57 @@ class ApiController {
   }
   @Post("events/:id/join") async joinEvent(
     @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
     @Param("id") id: string,
   ) {
-    const s = await portal(req);
+    const s = await writer(req, res);
     const d = await db();
     const event = await d.collection("events").findOne({ id });
     if (!event) throw new BadRequestException("Agenda tidak ditemukan");
     if (!futureDate(event.date, event.time))
       throw new ConflictException("Pendaftaran sudah ditutup");
-    const updated = await d
-      .collection("events")
-      .updateOne(
-        {
-          id,
-          attendees: { $ne: s.userId },
-          $expr: { $lt: [{ $size: "$attendees" }, "$capacity"] },
-        },
-        { $addToSet: { attendees: s.userId } },
-      );
+    const updated = await d.collection("events").updateOne(
+      {
+        id,
+        attendees: { $nin: s.ids },
+        $expr: { $lt: [{ $size: "$attendees" }, "$capacity"] },
+      },
+      { $addToSet: { attendees: s.userId } },
+    );
     if (!updated.modifiedCount)
       throw new ConflictException("Sudah terdaftar atau kapasitas penuh");
     return { ok: true };
   }
-  @Post("contact") async contact(@Req() req: Request, @Body() body: unknown) {
-    const s = await identity(req);
+  @Get("materials") async materials() {
+    return (await db())
+      .collection("materials")
+      .find({}, { projection: { _id: 0, createdBy: 0 } })
+      .sort({ createdAt: 1 })
+      .limit(500)
+      .toArray();
+  }
+  @Post("materials") async createMaterial(
+    @Req() req: Request,
+    @Body() body: unknown,
+  ) {
+    const s = await diklat(req);
+    const item = {
+      ...validate(material, body),
+      id: randomUUID(),
+      createdAt: new Date(),
+    };
+    await (
+      await db()
+    )
+      .collection("materials")
+      .insertOne({ ...item, createdBy: s.userId });
+    return item;
+  }
+  @Post("contact") async contact(
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+    @Body() body: unknown,
+  ) {
     required(
       "DISCORD_BOT_TOKEN",
       "DISCORD_CHAT_OOC_CHANNEL_ID",
@@ -479,6 +551,9 @@ class ApiController {
         .strict(),
       body,
     );
+    const s = await writer(req, res);
+    // Batas global: cookie tamu mudah dihapus, sedangkan pesan ini me-mention Direksi.
+    await rate("contact:global", 30);
     await rate("contact:" + s.userId, 300);
     const channel = await discord(
       "/channels/" + env.DISCORD_CHAT_OOC_CHANNEL_ID,
@@ -495,7 +570,7 @@ class ApiController {
         "Content-Type": "application/json",
       },
       body: JSON.stringify({
-        content: `<@&${env.DISCORD_DIREKSI_ROLE_ID}> Permohonan akses SMMC Course\nNama: ${v.name.replace(/[\r\n`]/g, " ")}\nRole: ${v.role}\nDiscord ID: ${s.userId}`,
+        content: `<@&${env.DISCORD_DIREKSI_ROLE_ID}> Permohonan akses SMMC Course\nNama: ${v.name.replace(/[\r\n`]/g, " ")}\nRole: ${v.role}\nDiscord ID: ${s.guest ? "tamu, belum login" : s.userId}`,
         allowed_mentions: { parse: [], roles: [env.DISCORD_DIREKSI_ROLE_ID] },
       }),
     });
