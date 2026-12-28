@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import dynamic from "next/dynamic";
+import Link from "next/link";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   Activity,
@@ -32,7 +33,12 @@ import {
 } from "lucide-react";
 import { Dialog } from "./ui/dialog";
 import { Button } from "./ui/button";
+import Anatomy from "./anatomy";
 import Calendar from "./calendar";
+import MiniCalendar from "./mini-calendar";
+import Preferences from "./preferences";
+import { usePreferences } from "@/lib/preferences";
+import { DEMO_ROLE_KEY, demo } from "@/lib/demo";
 import {
   courses,
   guides,
@@ -42,14 +48,14 @@ import {
 } from "@/lib/content";
 const Whiteboard = dynamic(() => import("./whiteboard"), {
   ssr: false,
-  loading: () => <p>Menyiapkan kanvas…</p>,
+  loading: () => <p>…</p>,
 });
 const nav = [
-  ["dashboard", "Overview", LayoutDashboard],
-  ["course", "Course", BookOpen],
-  ["appointment", "Appointment", CalendarDays],
-  ["anatomy", "3D Anatomy", Activity],
-  ["calendar", "Calendar", CalendarDays],
+  ["dashboard", { id: "Ringkasan", en: "Overview" }, LayoutDashboard],
+  ["course", { id: "Course", en: "Course" }, BookOpen],
+  ["appointment", { id: "Appointment", en: "Appointment" }, CalendarDays],
+  ["anatomy", { id: "Anatomi 3D", en: "3D Anatomy" }, Activity],
+  ["calendar", { id: "Kalender", en: "Calendar" }, CalendarDays],
 ] as const;
 const icons = {
   stethoscope: Stethoscope,
@@ -60,12 +66,13 @@ const icons = {
   shirt: Shirt,
   news: Newspaper,
 };
-const demo = process.env.NEXT_PUBLIC_DEMO_MODE === "true";
 export default function Portal() {
+  const { tr, tx, tv, te } = usePreferences();
   const [page, setPage] = useState("dashboard"),
     [search, setSearch] = useState(""),
     [role, setRole] = useState("student"),
     [menu, setMenu] = useState(false),
+    [collapsed, setCollapsed] = useState(false),
     [modal, setModal] = useState<string | null>(null),
     [selected, setSelected] = useState(""),
     [toast, setToast] = useState(""),
@@ -80,12 +87,15 @@ export default function Portal() {
   useEffect(() => {
     try {
       setDone(JSON.parse(localStorage.getItem("smmc-progress") || "[]"));
+      setCollapsed(localStorage.getItem("smmc-sidebar") === "collapsed");
     } catch {}
     const params = new URLSearchParams(location.search);
     const loginError = params.get("login_error");
-    if (loginError) {
-      setToast(loginError);
+    if (loginError) setToast(te(loginError));
+    if (params.has("contact")) setModal("contact");
+    if (loginError || params.has("contact")) {
       params.delete("login_error");
+      params.delete("contact");
       const query = params.toString();
       history.replaceState(
         null,
@@ -95,6 +105,7 @@ export default function Portal() {
     }
     if (demo) {
       try {
+        if (sessionStorage.getItem(DEMO_ROLE_KEY) === "staff") setRole("staff");
         const a = localStorage.getItem("smmc-appointments");
         if (a) setAppointments(JSON.parse(a));
         setMaterials(
@@ -125,6 +136,17 @@ export default function Portal() {
       return () => clearTimeout(t);
     }
   }, [toast]);
+  // Di ponsel sidebar berupa laci; di layar lebar menyusut menjadi ikon.
+  function toggleSidebar() {
+    if (matchMedia("(max-width: 700px)").matches) {
+      setMenu(!menu);
+      return;
+    }
+    setCollapsed(!collapsed);
+    try {
+      localStorage.setItem("smmc-sidebar", collapsed ? "open" : "collapsed");
+    } catch {}
+  }
   function go(p: string) {
     setPage(p);
     setSearch("");
@@ -148,7 +170,12 @@ export default function Portal() {
         new Date(a.date + "T" + a.time + ":00+07:00").getTime() <= Date.now() ||
         !/^\d{2}:00$/.test(a.time)
       )
-        throw Error("Pilih jam bulat pada tanggal mendatang.");
+        throw Error(
+          tr(
+            "Pilih jam bulat pada tanggal mendatang.",
+            "Choose a full hour on a future date.",
+          ),
+        );
       if (
         appointments.some(
           (x) =>
@@ -158,10 +185,20 @@ export default function Portal() {
             !["Ditolak", "Dibatalkan"].includes(x.status),
         )
       )
-        throw Error("Slot mentor sudah dipesan.");
+        throw Error(
+          tr(
+            "Slot mentor sudah dipesan.",
+            "This mentor slot is already booked.",
+          ),
+        );
       if (demo) {
         persist([...appointments, a]);
-        setToast("Appointment demo tersimpan di perangkat ini.");
+        setToast(
+          tr(
+            "Appointment demo tersimpan di perangkat ini.",
+            "Demo appointment saved on this device.",
+          ),
+        );
       } else {
         const r = await fetch("/api/appointments", {
           method: "POST",
@@ -169,9 +206,11 @@ export default function Portal() {
           body: JSON.stringify(data),
         });
         if (!r.ok)
-          throw new Error((await r.json()).message || "Gagal menyimpan");
+          throw new Error(te((await r.json()).message || "Gagal menyimpan"));
         persist([...appointments, await r.json()]);
-        setToast("Pengajuan appointment terkirim.");
+        setToast(
+          tr("Pengajuan appointment terkirim.", "Appointment request sent."),
+        );
       }
       setModal(null);
     } catch (e) {
@@ -196,7 +235,7 @@ export default function Portal() {
           body: JSON.stringify(data),
         });
         if (!r.ok)
-          throw Error((await r.json()).message || "Materi gagal disimpan");
+          throw Error(te((await r.json()).message || "Materi gagal disimpan"));
         item = await r.json();
       }
       const updated = [...materials, item];
@@ -204,7 +243,7 @@ export default function Portal() {
       if (demo) localStorage.setItem("smmc-materials", JSON.stringify(updated));
       setSelected(item.courseId);
       setModal("course");
-      setToast("Materi berhasil diterbitkan.");
+      setToast(tr("Materi berhasil diterbitkan.", "Material published."));
     } catch (e) {
       setToast((e as Error).message);
     } finally {
@@ -219,10 +258,18 @@ export default function Portal() {
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ status }),
         });
-        if (!r.ok) throw Error("Tidak dapat memperbarui appointment");
+        if (!r.ok)
+          throw Error(
+            tr(
+              "Tidak dapat memperbarui appointment",
+              "Could not update the appointment",
+            ),
+          );
       }
       persist(appointments.map((a) => (a.id === id ? { ...a, status } : a)));
-      setToast("Status appointment diperbarui");
+      setToast(
+        tr("Status appointment diperbarui", "Appointment status updated"),
+      );
     } catch (e) {
       setToast((e as Error).message);
     }
@@ -230,7 +277,12 @@ export default function Portal() {
   async function contact(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (demo) {
-      setToast("Mode demo: tidak ada pesan yang dikirim ke Discord.");
+      setToast(
+        tr(
+          "Mode demo: tidak ada pesan yang dikirim ke Discord.",
+          "Demo mode: no message was sent to Discord.",
+        ),
+      );
       return;
     }
     setBusy(true);
@@ -241,8 +293,10 @@ export default function Portal() {
         body: JSON.stringify(Object.fromEntries(new FormData(e.currentTarget))),
       });
       if (!r.ok)
-        throw Error((await r.json()).message || "Pesan belum terkirim");
-      setToast("Permohonan terkirim ke chat-ooc.");
+        throw Error(te((await r.json()).message || "Pesan belum terkirim"));
+      setToast(
+        tr("Permohonan terkirim ke chat-ooc.", "Request sent to chat-ooc."),
+      );
       setModal(null);
     } catch (e) {
       setToast((e as Error).message);
@@ -255,59 +309,60 @@ export default function Portal() {
     activeMaterial = materials.find((m) => m.id === materialId),
     courseMaterials = materials.filter((m) => m.courseId === selected);
   const filtered = courses.filter((c) =>
-    (c.title + " " + c.desc).toLowerCase().includes(search.toLowerCase()),
+    (c.title + " " + tx(c.desc) + " " + tx(c.category))
+      .toLowerCase()
+      .includes(search.toLowerCase()),
   );
   const staff = role === "staff";
   return (
-    <div className="app-shell">
-      <aside className={menu ? "sidebar mobile-open" : "sidebar"}>
+    <div className={collapsed ? "app-shell collapsed" : "app-shell"}>
+      <aside id="sidebar" className={menu ? "sidebar mobile-open" : "sidebar"}>
         <a className="brand" href="/" aria-label="SMMC Course">
           <span className="brand-mark">
             <Activity size={25} />
           </span>
-          <span>
+          <span className="sidebar-text">
             SMMC<span className="brand-sub">COURSE</span>
           </span>
         </a>
-        <div className="workspace-label">LEARNING SPACE</div>
-        <nav>
-          {nav.map(([key, label, Icon]) => (
-            <button
-              key={key}
-              className={page === key ? "nav-item active" : "nav-item"}
-              onClick={() => go(key)}
-            >
-              <Icon size={19} />
-              {label}
-              {key === "course" && <span className="nav-count">4</span>}
-            </button>
-          ))}
-        </nav>
-        <div className="sidebar-help">
-          <span className="help-icon">
-            <MessageCircle size={22} />
-          </span>
-          <h4>Belajar bersama, tumbuh bersama.</h4>
-          <p>Tim Diklat siap menemani perjalanan belajarmu.</p>
-          <button onClick={() => setModal("contact")}>
-            Hubungi Direksi <ArrowUpRight size={16} />
-          </button>
+        <div className="workspace-label">
+          {tr("RUANG BELAJAR", "LEARNING SPACE")}
         </div>
+        <nav>
+          {nav.map(([key, name, Icon]) => {
+            const label = tx(name);
+            return (
+              <button
+                key={key}
+                className={page === key ? "nav-item active" : "nav-item"}
+                onClick={() => go(key)}
+                aria-label={label}
+                title={collapsed ? label : undefined}
+              >
+                <Icon size={19} />
+                <span className="sidebar-text">{label}</span>
+                {key === "course" && <span className="nav-count">4</span>}
+              </button>
+            );
+          })}
+        </nav>
         <div className="sidebar-bottom">
-          <span className="avatar">{role === "staff" ? "DK" : "SM"}</span>
-          <div>
-            <strong>{demo ? "Preview SMMC" : user?.name || "Tamu"}</strong>
+          {staff && <span className="avatar">DK</span>}
+          <div className="sidebar-text">
+            <strong>
+              {demo ? "Preview SMMC" : user?.name || tr("Tamu", "Guest")}
+            </strong>
             <small>
               {demo
                 ? "Demo workspace"
                 : role === "staff"
                   ? "FTO / Diklat"
-                  : "Learning space"}
+                  : tr("Ruang belajar", "Learning space")}
             </small>
           </div>
           {user && (
             <button
-              aria-label="Keluar"
+              aria-label={tr("Keluar", "Log out")}
               className="icon-button"
               onClick={async () => {
                 await fetch("/api/logout", { method: "POST" });
@@ -319,51 +374,66 @@ export default function Portal() {
           )}
         </div>
       </aside>
+      {menu && (
+        <button
+          className="sidebar-backdrop"
+          aria-label="Tutup sidebar"
+          onClick={() => setMenu(false)}
+        />
+      )}
       <div className="main-shell">
         <header className="topbar">
           <div className="breadcrumb">
             <button
               className="icon-button menu-toggle"
-              onClick={() => setMenu(!menu)}
-              aria-label="Buka menu"
+              onClick={toggleSidebar}
+              aria-label={tr("Buka atau tutup sidebar", "Toggle sidebar")}
+              aria-controls="sidebar"
             >
-              <Menu />
+              <Menu size={20} />
             </button>
-            <span>Workspace</span>
+            <span>{tr("Ruang kerja", "Workspace")}</span>
             <ChevronRight size={14} />
-            <strong>
-              {nav.find((n) => n[0] === page)?.[1] || "Learning studio"}
-            </strong>
+            <strong>{tx((nav.find((n) => n[0] === page) || nav[0])[1])}</strong>
           </div>
           <div className="header-actions">
-            {demo && (
+            <Preferences />
+            {demo && staff && (
               <button
-                className={
-                  staff ? "button button-sm secondary" : "button button-sm"
-                }
+                className="button button-sm secondary"
                 onClick={() => {
-                  setRole(staff ? "student" : "staff");
+                  sessionStorage.removeItem(DEMO_ROLE_KEY);
+                  setRole("student");
                   setModal(null);
                 }}
               >
-                {staff ? <LogOut size={15} /> : <GraduationCap size={15} />}
-                {staff ? "Keluar Diklat" : "Untuk Diklat"}
+                <LogOut size={15} /> {tr("Keluar Diklat", "Leave Diklat")}
               </button>
             )}
-            {!demo && !user && (
-              <a className="button button-sm" href="/api/auth/discord">
-                <GraduationCap size={15} /> Untuk Diklat
-              </a>
+            {!staff && !user && (
+              <Link className="button button-sm" href="/login">
+                <GraduationCap size={15} /> {tr("Untuk Diklat", "For Diklat")}
+              </Link>
             )}
-            <span className="header-divider" />
-            <span className="avatar small">SM</span>
+            {staff && (
+              <>
+                <span className="header-divider" />
+                <span className="avatar small">DK</span>
+              </>
+            )}
           </div>
         </header>
         <main>
           {demo && (
             <div className="demo-note">
-              <span className="status-dot" /> Preview lokal · Data simulasi{" "}
-              <span>Learn. Practice. Care.</span>
+              <span className="status-dot" />{" "}
+              {tr(
+                "Preview lokal · Data simulasi",
+                "Local preview · Simulated data",
+              )}{" "}
+              <span>
+                {tr("Belajar. Berlatih. Peduli.", "Learn. Practice. Care.")}
+              </span>
             </div>
           )}
           <AnimatePresence mode="wait">
@@ -379,40 +449,45 @@ export default function Portal() {
                   <section className="welcome">
                     <div>
                       <div className="eyebrow">SATU MIMPI MEDICAL CENTER</div>
-                      <h1>
-                        Selamat datang,{" "}
-                        {role === "staff" ? "Tim Diklat" : "calon tenaga medis"}{" "}
-                        <span className="wave">✦</span>
-                      </h1>
+                      <h1>E-learning RSSM</h1>
                       <p>
-                        Setiap langkah belajar membawa kita lebih dekat pada
-                        pelayanan yang lebih baik.
+                        {tr(
+                          "Setiap langkah belajar membawa kita lebih dekat pada pelayanan yang lebih baik.",
+                          "Every step of learning brings us closer to better care.",
+                        )}
                       </p>
                     </div>
                     <button
                       className="button secondary"
                       onClick={() => go("calendar")}
                     >
-                      <CalendarDays size={17} /> Lihat jadwal
+                      <CalendarDays size={17} />{" "}
+                      {tr("Lihat jadwal", "View schedule")}
                     </button>
                   </section>
                   <section className="hero">
                     <div className="hero-copy">
                       <span className="hero-tag">
-                        <Sparkles size={14} /> YOUR LEARNING JOURNEY
+                        <Sparkles size={14} />{" "}
+                        {tr("PERJALANAN BELAJARMU", "YOUR LEARNING JOURNEY")}
                       </span>
                       <h2>
-                        Ilmu yang bertumbuh.
+                        {tr("Ilmu yang bertumbuh.", "Knowledge that grows.")}
                         <br />
-                        Kepedulian yang berdampak.
+                        {tr(
+                          "Kepedulian yang berdampak.",
+                          "Care that makes a difference.",
+                        )}
                       </h2>
                       <p>
-                        Mulai perjalanan medismu dengan materi terarah,
-                        <br className="desktop" /> mentor berpengalaman, dan
-                        praktik yang bermakna.
+                        {tr(
+                          "Mulai perjalanan medismu dengan materi terarah, mentor berpengalaman, dan praktik yang bermakna.",
+                          "Start your medical journey with guided material, experienced mentors and meaningful practice.",
+                        )}
                       </p>
                       <Button className="light" onClick={() => go("course")}>
-                        Jelajahi course <ArrowRight size={17} />
+                        {tr("Jelajahi course", "Explore courses")}{" "}
+                        <ArrowRight size={17} />
                       </Button>
                       <div className="hero-foot">
                         <span className="avatar-stack">
@@ -420,14 +495,20 @@ export default function Portal() {
                           <i>D</i>
                           <i>M</i>
                         </span>
-                        <span>Dibimbing oleh tim FTO & Diklat SMMC</span>
+                        <span>
+                          {tr(
+                            "Dibimbing oleh tim FTO & Diklat SMMC",
+                            "Guided by the SMMC FTO & Diklat team",
+                          )}
+                        </span>
                       </div>
                     </div>
                     <div className="hero-art" aria-hidden="true">
                       <div className="orbit orbit-one" />
                       <div className="orbit orbit-two" />
                       <div className="floating-pill pill-one">
-                        <ShieldCheck size={19} /> Learn with purpose
+                        <ShieldCheck size={19} />{" "}
+                        {tr("Belajar dengan tujuan", "Learn with purpose")}
                       </div>
                       <div className="medical-card">
                         <div className="art-head">
@@ -442,14 +523,22 @@ export default function Portal() {
                           <i />
                         </div>
                         <span className="art-badge">
-                          <Check size={15} /> Ready to make a difference
+                          <Check size={15} />{" "}
+                          {tr(
+                            "Siap membawa perubahan",
+                            "Ready to make a difference",
+                          )}
                         </span>
                       </div>
                       <div className="floating-pill pill-two">
                         <GraduationCap size={23} />
                         <div>
-                          <b>One step closer</b>
-                          <small>to your next chapter</small>
+                          <b>
+                            {tr("Selangkah lebih dekat", "One step closer")}
+                          </b>
+                          <small>
+                            {tr("ke babak berikutnya", "to your next chapter")}
+                          </small>
                         </div>
                       </div>
                       <span className="art-star">✦</span>
@@ -462,9 +551,17 @@ export default function Portal() {
                       </span>
                       <div>
                         <b>
-                          4 <small>jenjang pembelajaran</small>
+                          4{" "}
+                          <small>
+                            {tr("jenjang pembelajaran", "learning levels")}
+                          </small>
                         </b>
-                        <p>Perjalanan dari dasar hingga spesialis</p>
+                        <p>
+                          {tr(
+                            "Perjalanan dari dasar hingga spesialis",
+                            "From the basics to specialist",
+                          )}
+                        </p>
                       </div>
                     </div>
                     <div>
@@ -473,9 +570,17 @@ export default function Portal() {
                       </span>
                       <div>
                         <b>
-                          {done.length} <small>materi selesai</small>
+                          {done.length}{" "}
+                          <small>
+                            {tr("materi selesai", "materials completed")}
+                          </small>
                         </b>
-                        <p>Terus lanjutkan langkah kecilmu</p>
+                        <p>
+                          {tr(
+                            "Terus lanjutkan langkah kecilmu",
+                            "Keep taking small steps",
+                          )}
+                        </p>
                       </div>
                     </div>
                     <div>
@@ -488,24 +593,40 @@ export default function Portal() {
                             appointments.filter((a) => a.status !== "Ditolak")
                               .length
                           }{" "}
-                          <small>agenda belajar</small>
+                          <small>
+                            {tr("agenda belajar", "study sessions")}
+                          </small>
                         </b>
-                        <p>Siapkan diri untuk sesi berikutnya</p>
+                        <p>
+                          {tr(
+                            "Siapkan diri untuk sesi berikutnya",
+                            "Get ready for your next session",
+                          )}
+                        </p>
                       </div>
                     </div>
                   </section>
                   <div className="section-heading">
                     <div>
-                      <h2>Temukan jalur belajarmu</h2>
+                      <h2>
+                        {tr(
+                          "Temukan jalur belajarmu",
+                          "Find your learning path",
+                        )}
+                      </h2>
                       <p>
-                        Kurikulum bertahap untuk setiap perjalanan karier medis.
+                        {tr(
+                          "Kurikulum bertahap untuk setiap perjalanan karier medis.",
+                          "A step-by-step curriculum for every medical career.",
+                        )}
                       </p>
                     </div>
                     <button
                       className="text-button"
                       onClick={() => go("course")}
                     >
-                      Semua course <ArrowRight size={16} />
+                      {tr("Semua course", "All courses")}{" "}
+                      <ArrowRight size={16} />
                     </button>
                   </div>
                   <div className="course-grid">
@@ -521,7 +642,9 @@ export default function Portal() {
                           }}
                         >
                           <div className={"course-art " + c.color}>
-                            <span className="level-label">{c.category}</span>
+                            <span className="level-label">
+                              {tx(c.category)}
+                            </span>
                             <div className="art-circle">
                               <Icon size={66} strokeWidth={1.3} />
                             </div>
@@ -532,21 +655,21 @@ export default function Portal() {
                           </div>
                           <div className="course-body">
                             <span className="course-category">
-                              LEARNING PATH
+                              {tr("JALUR BELAJAR", "LEARNING PATH")}
                             </span>
                             <h3>
                               {c.title}
                               <ArrowUpRight size={19} />
                             </h3>
-                            <p>{c.desc}</p>
+                            <p>{tx(c.desc)}</p>
                             <div className="course-meta">
                               <span>
                                 <BookOpen size={13} />
-                                {c.lessons} materi*
+                                {c.lessons} {tr("materi", "lessons")}*
                               </span>
                               <span>
                                 <Clock size={13} />
-                                {c.duration}*
+                                {tx(c.duration)}*
                               </span>
                             </div>
                           </div>
@@ -558,9 +681,14 @@ export default function Portal() {
                     <section>
                       <div className="section-heading">
                         <div>
-                          <h2>Panduan sehari-hari</h2>
+                          <h2>
+                            {tr("Panduan sehari-hari", "Everyday guides")}
+                          </h2>
                           <p>
-                            Hal penting untuk memulai duty dengan percaya diri.
+                            {tr(
+                              "Hal penting untuk memulai duty dengan percaya diri.",
+                              "The essentials for starting duty with confidence.",
+                            )}
                           </p>
                         </div>
                       </div>
@@ -580,8 +708,8 @@ export default function Portal() {
                                 <Icon size={22} />
                               </span>
                               <div>
-                                <h4>{g.title}</h4>
-                                <p>{g.subtitle}</p>
+                                <h4>{tx(g.title)}</h4>
+                                <p>{tx(g.subtitle)}</p>
                               </div>
                               <ChevronRight size={17} />
                             </button>
@@ -589,52 +717,21 @@ export default function Portal() {
                         })}
                       </div>
                     </section>
-                    <section className="upcoming">
-                      <div className="section-heading">
-                        <h2>Agenda terdekat</h2>
-                        <button
-                          className="text-button"
-                          onClick={() => go("calendar")}
-                        >
-                          <ArrowUpRight size={18} />
-                        </button>
-                      </div>
-                      {appointments.slice(0, 2).map((a) => (
-                        <div className="agenda-row" key={a.id}>
-                          <div className="date-tile">
-                            <b>{a.date.slice(-2)}</b>
-                            <span>
-                              {new Date(
-                                a.date + "T00:00:00",
-                              ).toLocaleDateString("id-ID", { month: "short" })}
-                            </span>
-                          </div>
-                          <div>
-                            <h4>{a.title}</h4>
-                            <p>
-                              <Clock size={12} />
-                              {a.time} WIB · {a.mentor}
-                            </p>
-                          </div>
-                        </div>
-                      ))}
-                      {!appointments.length && (
-                        <p>Belum ada agenda. Buat appointment pertamamu.</p>
-                      )}
-                      <button
-                        className="text-button"
-                        onClick={() => {
-                          go("appointment");
-                          setModal("appointment");
-                        }}
-                      >
-                        Buat appointment <Plus size={15} />
-                      </button>
-                    </section>
+                    <MiniCalendar
+                      appointments={appointments}
+                      demo={demo}
+                      onOpen={() => go("calendar")}
+                      onCreate={() => {
+                        go("appointment");
+                        setModal("appointment");
+                      }}
+                    />
                   </div>
                   <p className="footnote">
-                    *Rancangan kurikulum dan estimasi durasi. Materi di luar
-                    panduan referensi menunggu publikasi Diklat.
+                    {tr(
+                      "*Rancangan kurikulum dan estimasi durasi. Materi di luar panduan referensi menunggu publikasi Diklat.",
+                      "*Draft curriculum and estimated durations. Material beyond the reference guides is awaiting publication by Diklat.",
+                    )}
                   </p>
                 </>
               )}
@@ -642,14 +739,20 @@ export default function Portal() {
                 <>
                   <PageHeading
                     title="Course"
-                    description="Satu perjalanan, banyak kesempatan untuk bertumbuh."
+                    description={tr(
+                      "Satu perjalanan, banyak kesempatan untuk bertumbuh.",
+                      "One journey, many chances to grow.",
+                    )}
                   />
                   <div className="toolbar">
                     <div className="search">
                       <Search size={18} />
                       <input
-                        aria-label="Cari course"
-                        placeholder="Cari jenjang atau materi…"
+                        aria-label={tr("Cari course", "Search courses")}
+                        placeholder={tr(
+                          "Cari jenjang atau materi…",
+                          "Search levels or material…",
+                        )}
                         value={search}
                         onChange={(e) => setSearch(e.target.value)}
                       />
@@ -661,10 +764,13 @@ export default function Portal() {
                           setModal("add-material");
                         }}
                       >
-                        <Plus size={17} /> Tambah materi
+                        <Plus size={17} /> {tr("Tambah materi", "Add material")}
                       </Button>
                     ) : (
-                      <span>{filtered.length} learning paths</span>
+                      <span>
+                        {filtered.length}{" "}
+                        {tr("jalur belajar", "learning paths")}
+                      </span>
                     )}
                   </div>
                   <div className="course-grid large">
@@ -680,7 +786,9 @@ export default function Portal() {
                           }}
                         >
                           <div className={"course-art " + c.color}>
-                            <span className="level-label">{c.category}</span>
+                            <span className="level-label">
+                              {tx(c.category)}
+                            </span>
                             <div className="art-circle">
                               <Icon size={76} strokeWidth={1.3} />
                             </div>
@@ -690,10 +798,11 @@ export default function Portal() {
                               {c.title}
                               <ArrowUpRight size={19} />
                             </h3>
-                            <p>{c.desc}</p>
+                            <p>{tx(c.desc)}</p>
                             <div className="course-meta">
-                              {c.lessons} materi direncanakan · {c.duration}{" "}
-                              estimasi
+                              {c.lessons}{" "}
+                              {tr("materi direncanakan", "lessons planned")} ·{" "}
+                              {tx(c.duration)} {tr("estimasi", "estimated")}
                             </div>
                           </div>
                         </button>
@@ -702,7 +811,10 @@ export default function Portal() {
                   </div>
                   {!filtered.length && (
                     <div className="empty">
-                      Tidak ada course yang cocok dengan pencarian.
+                      {tr(
+                        "Tidak ada course yang cocok dengan pencarian.",
+                        "No courses match your search.",
+                      )}
                     </div>
                   )}
                 </>
@@ -711,23 +823,29 @@ export default function Portal() {
                 <>
                   <PageHeading
                     title={
-                      role === "staff" ? "Kelola appointment" : "Appointment"
+                      role === "staff"
+                        ? tr("Kelola appointment", "Manage appointments")
+                        : "Appointment"
                     }
-                    description="Jadwalkan pembelajaran atau evaluasi kenaikan jabatan bersama mentor."
+                    description={tr(
+                      "Jadwalkan pembelajaran atau evaluasi kenaikan jabatan bersama mentor.",
+                      "Schedule a learning session or promotion evaluation with a mentor.",
+                    )}
                   />
                   <Button onClick={() => setModal("appointment")}>
-                    <Plus size={17} /> Buat appointment
+                    <Plus size={17} />{" "}
+                    {tr("Buat appointment", "Create appointment")}
                   </Button>
                   <div className="table-wrap">
                     <table>
                       <thead>
                         <tr>
-                          <th>Agenda</th>
-                          <th>Jenis</th>
-                          <th>Jadwal</th>
+                          <th>{tr("Agenda", "Session")}</th>
+                          <th>{tr("Jenis", "Type")}</th>
+                          <th>{tr("Jadwal", "Schedule")}</th>
                           <th>Mentor</th>
                           <th>Status</th>
-                          <th>Aksi</th>
+                          <th>{tr("Aksi", "Action")}</th>
                         </tr>
                       </thead>
                       <tbody>
@@ -737,12 +855,12 @@ export default function Portal() {
                               <strong>{a.title}</strong>
                               {staff && a.name && <small>{a.name}</small>}
                             </td>
-                            <td>{a.type}</td>
+                            <td>{tv(a.type)}</td>
                             <td>
                               {a.date}
                               <small>{a.time} WIB</small>
                             </td>
-                            <td>{a.mentor}</td>
+                            <td>{tv(a.mentor)}</td>
                             <td>
                               <span
                                 className={
@@ -750,7 +868,7 @@ export default function Portal() {
                                   (a.status === "Disetujui" ? "approved" : "")
                                 }
                               >
-                                {a.status}
+                                {tv(a.status)}
                               </span>
                             </td>
                             <td>
@@ -761,14 +879,14 @@ export default function Portal() {
                                       changeStatus(a.id, "Disetujui")
                                     }
                                   >
-                                    Setujui
+                                    {tr("Setujui", "Approve")}
                                   </button>
                                   <button
                                     onClick={() =>
                                       changeStatus(a.id, "Ditolak")
                                     }
                                   >
-                                    Tolak
+                                    {tr("Tolak", "Reject")}
                                   </button>
                                 </div>
                               ) : a.status === "Menunggu" ? (
@@ -778,7 +896,7 @@ export default function Portal() {
                                     changeStatus(a.id, "Dibatalkan")
                                   }
                                 >
-                                  Batalkan
+                                  {tr("Batalkan", "Cancel")}
                                 </button>
                               ) : (
                                 <span>—</span>
@@ -789,7 +907,9 @@ export default function Portal() {
                       </tbody>
                     </table>
                     {!appointments.length && (
-                      <div className="empty">Belum ada appointment.</div>
+                      <div className="empty">
+                        {tr("Belum ada appointment.", "No appointments yet.")}
+                      </div>
                     )}
                   </div>
                 </>
@@ -797,8 +917,11 @@ export default function Portal() {
               {page === "calendar" && (
                 <>
                   <PageHeading
-                    title="Calendar"
-                    description="Rencanakan waktu untuk belajar, berlatih, dan berkembang."
+                    title={tr("Kalender", "Calendar")}
+                    description={tr(
+                      "Rencanakan waktu untuk belajar, berlatih, dan berkembang.",
+                      "Plan time to learn, practise and grow.",
+                    )}
                   />
                   <Calendar
                     appointments={appointments}
@@ -810,15 +933,22 @@ export default function Portal() {
               {page === "anatomy" && (
                 <>
                   <PageHeading
-                    title="3D Anatomy & Learning Studio"
-                    description="Eksplorasi struktur tubuh dan buat catatan visual bersama materi belajarmu."
+                    title={tr(
+                      "Anatomi 3D & Studio Belajar",
+                      "3D Anatomy & Learning Studio",
+                    )}
+                    description={tr(
+                      "Eksplorasi struktur tubuh dan buat catatan visual bersama materi belajarmu.",
+                      "Explore the structures of the body and make visual notes alongside your material.",
+                    )}
                   />
                   <div className="toolbar">
                     <button
                       className="button"
                       onClick={() => setModal("board")}
                     >
-                      <PenTool size={17} /> Buka kanvas anotasi
+                      <PenTool size={17} />{" "}
+                      {tr("Buka kanvas anotasi", "Open annotation canvas")}
                     </button>
                     <a
                       className="text-button"
@@ -830,32 +960,36 @@ export default function Portal() {
                     </a>
                   </div>
                   {process.env.NEXT_PUBLIC_ANATOMY_URL ? (
-                    <iframe
-                      className="anatomy-frame"
-                      src={process.env.NEXT_PUBLIC_ANATOMY_URL}
-                      title="Human Atlas 3D"
-                      allowFullScreen
-                    />
+                    <Anatomy src={process.env.NEXT_PUBLIC_ANATOMY_URL} />
                   ) : (
                     <div className="anatomy-empty">
                       <Activity size={72} strokeWidth={1} />
                       <h2>Human Atlas 3D</h2>
                       <p>
-                        Viewer siap dihubungkan setelah aset Human Atlas
-                        tersedia.
+                        {tr(
+                          "Viewer siap dihubungkan setelah aset Human Atlas tersedia.",
+                          "The viewer can be connected once the Human Atlas assets are available.",
+                        )}
                       </p>
                       <p>
-                        2.298 struktur · Model pria & wanita · Lapisan anatomi
+                        {tr(
+                          "2.298 struktur · Model pria & wanita · Lapisan anatomi",
+                          "2,298 structures · Male & female models · Anatomical layers",
+                        )}
                       </p>
                       <span className="badge">
-                        Unduhan aset belum tersedia pada lingkungan ini
+                        {tr(
+                          "Unduhan aset belum tersedia pada lingkungan ini",
+                          "The assets have not been downloaded in this environment",
+                        )}
                       </span>
                     </div>
                   )}
                   <p className="footnote">
-                    Human Atlas 3D · wangzh12023 · Kode MIT; data BodyParts3D /
-                    DBCLS dan Human Reference Atlas berlisensi CC BY 4.0. Untuk
-                    pembelajaran.
+                    {tr(
+                      "Human Atlas 3D · wangzh12023 · Kode MIT; data BodyParts3D / DBCLS dan Human Reference Atlas berlisensi CC BY 4.0. Diterjemahkan dan diringkas oleh SMMC. Untuk pembelajaran.",
+                      "Human Atlas 3D · wangzh12023 · MIT code; BodyParts3D / DBCLS and Human Reference Atlas data licensed under CC BY 4.0. Translated and condensed by SMMC. For learning.",
+                    )}
                   </p>
                 </>
               )}
@@ -864,8 +998,8 @@ export default function Portal() {
           <footer>
             © 2026 SMMC Course{" "}
             <span>
-              Made for better care. <span className="footer-dot">•</span> Satu
-              Mimpi Medical Center
+              {tr("Untuk pelayanan yang lebih baik.", "Made for better care.")}{" "}
+              <span className="footer-dot">•</span> Satu Mimpi Medical Center
             </span>
           </footer>
         </main>
@@ -875,37 +1009,43 @@ export default function Portal() {
           modal === "course"
             ? activeCourse?.title || "Course"
             : modal === "guide"
-              ? guide?.title || "Panduan"
+              ? (guide && tx(guide.title)) || tr("Panduan", "Guide")
               : modal === "appointment"
-                ? "Buat appointment"
+                ? tr("Buat appointment", "Create appointment")
                 : modal === "contact"
-                  ? "Hubungi Direksi"
+                  ? tr("Hubungi Direksi", "Contact the Board")
                   : modal === "material"
-                    ? activeMaterial?.title || "Materi"
+                    ? activeMaterial?.title || tr("Materi", "Material")
                     : modal === "add-material"
-                      ? "Tambah materi"
-                      : "Kanvas anotasi"
+                      ? tr("Tambah materi", "Add material")
+                      : tr("Kanvas anotasi", "Annotation canvas")
         }
         open={!!modal}
         onOpenChange={(o) => !o && setModal(null)}
       >
         {modal === "course" && activeCourse && (
           <>
-            <p className="modal-intro">{activeCourse.desc}</p>
+            <p className="modal-intro">{tx(activeCourse.desc)}</p>
             <span className="badge">
-              Kurikulum awal · Menunggu publikasi Diklat
+              {tr(
+                "Kurikulum awal · Menunggu publikasi Diklat",
+                "Initial curriculum · Awaiting publication by Diklat",
+              )}
             </span>
             <div className="lesson-list">
               {activeCourse.topics.map((t, i) => (
                 <button
-                  key={t}
+                  key={t.id}
                   onClick={() => {
-                    if (t.includes("kartu") || t.includes("surat")) {
-                      setSelected(t.includes("kartu") ? "card" : "letter");
+                    if (t.guide) {
+                      setSelected(t.guide);
                       setModal("guide");
                     } else
                       setToast(
-                        "Materi ini masih dalam tahap penyusunan Diklat.",
+                        tr(
+                          "Materi ini masih dalam tahap penyusunan Diklat.",
+                          "Diklat is still preparing this material.",
+                        ),
                       );
                   }}
                 >
@@ -913,11 +1053,11 @@ export default function Portal() {
                     {String(i + 1).padStart(2, "0")}
                   </span>
                   <span>
-                    {t}
+                    {tx(t)}
                     <small>
-                      {t.includes("kartu") || t.includes("surat")
-                        ? "Panduan tersedia"
-                        : "Segera tersedia"}
+                      {t.guide
+                        ? tr("Panduan tersedia", "Guide available")
+                        : tr("Segera tersedia", "Coming soon")}
                     </small>
                   </span>
                   <ChevronRight size={18} />
@@ -939,7 +1079,12 @@ export default function Portal() {
                   </span>
                   <span>
                     {m.title}
-                    <small>Materi Diklat tersedia</small>
+                    <small>
+                      {tr(
+                        "Materi Diklat tersedia",
+                        "Diklat material available",
+                      )}
+                    </small>
                   </span>
                   <ChevronRight size={18} />
                 </button>
@@ -950,7 +1095,7 @@ export default function Portal() {
                 className="button material-add"
                 onClick={() => setModal("add-material")}
               >
-                <Plus size={16} /> Tambah materi
+                <Plus size={16} /> {tr("Tambah materi", "Add material")}
               </button>
             )}
             <button
@@ -959,7 +1104,11 @@ export default function Portal() {
                 setModal("appointment");
               }}
             >
-              Jadwalkan sesi dengan FTO <CalendarDays size={16} />
+              {tr(
+                "Jadwalkan sesi dengan FTO",
+                "Schedule a session with an FTO",
+              )}{" "}
+              <CalendarDays size={16} />
             </button>
           </>
         )}
@@ -973,22 +1122,25 @@ export default function Portal() {
                 target="_blank"
                 rel="noreferrer"
               >
-                Buka lampiran <ExternalLink size={16} />
+                {tr("Buka lampiran", "Open attachment")}{" "}
+                <ExternalLink size={16} />
               </a>
             )}
             <button
               className="button secondary"
               onClick={() => setModal("course")}
             >
-              Kembali ke course
+              {tr("Kembali ke course", "Back to course")}
             </button>
           </>
         )}
         {modal === "add-material" && staff && (
           <form onSubmit={submitMaterial}>
             <p className="modal-intro">
-              Materi yang diterbitkan dapat langsung dibaca oleh semua
-              pengunjung.
+              {tr(
+                "Materi yang diterbitkan dapat langsung dibaca oleh semua pengunjung.",
+                "Published material can be read by every visitor immediately.",
+              )}
             </p>
             <label>
               Course
@@ -1001,11 +1153,11 @@ export default function Portal() {
               </select>
             </label>
             <label>
-              Judul materi
+              {tr("Judul materi", "Material title")}
               <input name="title" required minLength={3} maxLength={120} />
             </label>
             <label>
-              Isi materi
+              {tr("Isi materi", "Material content")}
               <textarea
                 name="content"
                 required
@@ -1015,7 +1167,7 @@ export default function Portal() {
               />
             </label>
             <label>
-              Tautan lampiran (opsional)
+              {tr("Tautan lampiran (opsional)", "Attachment link (optional)")}
               <input
                 name="link"
                 type="url"
@@ -1025,7 +1177,9 @@ export default function Portal() {
               />
             </label>
             <button className="button" disabled={busy}>
-              {busy ? "Menyimpan…" : "Terbitkan materi"}
+              {busy
+                ? tr("Menyimpan…", "Saving…")
+                : tr("Terbitkan materi", "Publish material")}
               <ArrowRight size={16} />
             </button>
           </form>
@@ -1033,20 +1187,23 @@ export default function Portal() {
         {modal === "guide" && guide && (
           <>
             <p className="modal-intro">
-              Panduan operasional SMMC · Simulasi GTA RP
+              {tr(
+                "Panduan operasional SMMC · Simulasi GTA RP",
+                "SMMC operating guide · GTA RP simulation",
+              )}
             </p>
             <div className="steps">
               {guide.steps.map(([t, d], i) => (
-                <div className="step" key={t}>
+                <div className="step" key={t.id}>
                   <span>{i + 1}</span>
                   <div>
-                    <h4>{t}</h4>
-                    <p>{d}</p>
+                    <h4>{tx(t)}</h4>
+                    <p>{tx(d)}</p>
                   </div>
                 </div>
               ))}
             </div>
-            <div className="info-box">{guide.extra}</div>
+            <div className="info-box">{tx(guide.extra)}</div>
             <button
               className="button"
               onClick={() => {
@@ -1055,63 +1212,80 @@ export default function Portal() {
                   : [...done, guide.id];
                 setDone(updated);
                 localStorage.setItem("smmc-progress", JSON.stringify(updated));
-                setToast("Panduan ditandai selesai di perangkat ini.");
+                setToast(
+                  tr(
+                    "Panduan ditandai selesai di perangkat ini.",
+                    "Guide marked as completed on this device.",
+                  ),
+                );
               }}
             >
               <Check size={17} />
               {done.includes(guide.id)
-                ? "Sudah dipelajari"
-                : "Tandai sudah dipelajari"}
+                ? tr("Sudah dipelajari", "Completed")
+                : tr("Tandai sudah dipelajari", "Mark as completed")}
             </button>
           </>
         )}
         {modal === "appointment" && (
           <form onSubmit={submitAppointment}>
             <p className="modal-intro">
-              Pilih waktu yang kamu inginkan. Tim Diklat akan mengonfirmasi
-              jadwalmu.
+              {tr(
+                "Pilih waktu yang kamu inginkan. Tim Diklat akan mengonfirmasi jadwalmu.",
+                "Choose the time you want. The Diklat team will confirm your schedule.",
+              )}
             </p>
             {!demo && !user && (
               <label>
-                Nama kamu
+                {tr("Nama kamu", "Your name")}
                 <input
                   name="name"
                   required
                   minLength={2}
                   maxLength={80}
-                  placeholder="Nama karakter di server"
+                  placeholder={tr(
+                    "Nama karakter di server",
+                    "Character name on the server",
+                  )}
                 />
               </label>
             )}
             <label>
-              Judul agenda
+              {tr("Judul agenda", "Session title")}
               <input
                 name="title"
                 required
                 minLength={3}
                 maxLength={120}
-                placeholder="Contoh: Evaluasi kenaikan Medical Student"
+                placeholder={tr(
+                  "Contoh: Evaluasi kenaikan Medical Student",
+                  "Example: Medical Student promotion evaluation",
+                )}
               />
             </label>
             <div className="form-grid">
               <label>
-                Jenis appointment
+                {tr("Jenis appointment", "Appointment type")}
                 <select name="type">
-                  <option>Pembelajaran</option>
-                  <option>Ujian kenaikan jabatan</option>
-                  <option>Konsultasi materi</option>
+                  <option value="Pembelajaran">{tv("Pembelajaran")}</option>
+                  <option value="Ujian kenaikan jabatan">
+                    {tv("Ujian kenaikan jabatan")}
+                  </option>
+                  <option value="Konsultasi materi">
+                    {tv("Konsultasi materi")}
+                  </option>
                 </select>
               </label>
               <label>
                 Mentor
                 <select name="mentor">
-                  <option>Tim FTO</option>
-                  <option>Tim Diklat</option>
-                  <option>Direksi</option>
+                  <option value="Tim FTO">{tv("Tim FTO")}</option>
+                  <option value="Tim Diklat">{tv("Tim Diklat")}</option>
+                  <option value="Direksi">{tv("Direksi")}</option>
                 </select>
               </label>
               <label>
-                Tanggal
+                {tr("Tanggal", "Date")}
                 <input
                   name="date"
                   type="date"
@@ -1122,12 +1296,14 @@ export default function Portal() {
                 />
               </label>
               <label>
-                Waktu (WIB)
+                {tr("Waktu (WIB)", "Time (WIB)")}
                 <input name="time" type="time" step="3600" required />
               </label>
             </div>
             <button className="button" disabled={busy}>
-              {busy ? "Menyimpan…" : "Ajukan appointment"}
+              {busy
+                ? tr("Menyimpan…", "Saving…")
+                : tr("Ajukan appointment", "Request appointment")}
               <ArrowRight size={16} />
             </button>
           </form>
@@ -1135,33 +1311,43 @@ export default function Portal() {
         {modal === "contact" && (
           <form onSubmit={contact}>
             <p className="modal-intro">
-              Kirim permohonan akses ke channel chat-ooc dengan mention role
-              Direksi.
+              {tr(
+                "Kirim permohonan akses ke channel chat-ooc dengan mention role Direksi.",
+                "Send an access request to the chat-ooc channel, mentioning the Direksi role.",
+              )}
             </p>
             <label>
-              Nama sesuai server
+              {tr("Nama sesuai server", "Name on the server")}
               <input
                 name="name"
                 required
                 minLength={2}
                 maxLength={80}
-                placeholder="Nama karakter di server"
+                placeholder={tr(
+                  "Nama karakter di server",
+                  "Character name on the server",
+                )}
               />
             </label>
             <label>
               Role
               <select name="role">
                 <option>Staff Management</option>
-                <option>Direksi</option>
+                <option value="Direksi">{tv("Direksi")}</option>
               </select>
             </label>
             <div className="info-box">
-              Nama: [Nama sesuai dengan nama di per-server]
+              {tr(
+                "Nama: [Nama sesuai dengan nama di server]",
+                "Name: [Your name on the server]",
+              )}
               <br />
               Role: [Staff management/Direksi]
             </div>
             <button className="button" disabled={busy}>
-              {busy ? "Mengirim…" : "Kirim permohonan"}
+              {busy
+                ? tr("Mengirim…", "Sending…")
+                : tr("Kirim permohonan", "Send request")}
               <MessageCircle size={17} />
             </button>
           </form>
@@ -1169,8 +1355,10 @@ export default function Portal() {
         {modal === "board" && (
           <>
             <p className="modal-intro">
-              Excalidraw · Gambar, teks, panah, impor gambar, dan ekspor.
-              Tersimpan otomatis pada browser ini.
+              {tr(
+                "Excalidraw · Gambar, teks, panah, impor gambar, dan ekspor. Tersimpan otomatis pada browser ini.",
+                "Excalidraw · Drawing, text, arrows, image import and export. Saved automatically in this browser.",
+              )}
             </p>
             <Whiteboard />
           </>
@@ -1192,9 +1380,12 @@ function PageHeading({
   title: string;
   description: string;
 }) {
+  const { tr } = usePreferences();
   return (
     <section className="page-heading">
-      <div className="eyebrow">SMMC LEARNING SPACE</div>
+      <div className="eyebrow">
+        {tr("RUANG BELAJAR SMMC", "SMMC LEARNING SPACE")}
+      </div>
       <h1>{title}</h1>
       <p>{description}</p>
     </section>

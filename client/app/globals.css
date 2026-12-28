@@ -153,39 +153,8 @@ p {
   padding: 2px 6px;
   border-radius: 5px;
 }
-.sidebar-help {
-  margin-top: auto;
-  background: #f4f8f5;
-  border: 1px solid #e6eee8;
-  border-radius: 12px;
-  padding: 19px 15px;
-  margin-bottom: 24px;
-}
-.help-icon {
-  color: #528570;
-}
-.sidebar-help h4 {
-  font-size: 13px;
-  line-height: 1.6;
-  margin: 10px 0 7px;
-}
-.sidebar-help p {
-  font-size: 11px;
-}
-.sidebar-help button {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  width: 100%;
-  background: white;
-  border: 1px solid #dce7df;
-  padding: 10px;
-  border-radius: 6px;
-  margin-top: 15px;
-  font-size: 11px;
-  font-weight: 650;
-}
 .sidebar-bottom {
+  margin-top: auto;
   border-top: 1px solid var(--line);
   padding-top: 20px;
   display: flex;
@@ -300,10 +269,6 @@ h1 {
 .welcome p {
   font-size: 12px;
   margin-top: 8px;
-}
-.wave {
-  color: #b69b58;
-  margin-left: 4px;
 }
 .button {
   display: inline-flex;
@@ -735,6 +700,7 @@ h1 {
 }
 .bottom-grid {
   display: grid;
+  align-items: start;
   grid-template-columns: 1.4fr 1fr;
   gap: 25px;
   margin-top: 31px;
@@ -774,50 +740,6 @@ h1 {
   font-size: 8px;
   margin-top: 4px;
 }
-.upcoming {
-  background: #fff;
-  border: 1px solid var(--line);
-  border-radius: 11px;
-  padding: 19px;
-}
-.upcoming h2 {
-  font-size: 14px;
-}
-.agenda-row {
-  display: flex;
-  align-items: center;
-  gap: 13px;
-  padding: 13px 0;
-  border-bottom: 1px solid var(--line);
-  margin-bottom: 10px;
-}
-.date-tile {
-  border: 1px solid #e2eae4;
-  border-radius: 7px;
-  text-align: center;
-  min-width: 40px;
-  padding: 5px;
-}
-.date-tile b {
-  display: block;
-  font-size: 16px;
-  color: #35674e;
-}
-.date-tile span {
-  font-size: 8px;
-  text-transform: uppercase;
-  color: #899d8e;
-}
-.agenda-row h4 {
-  font-size: 10px;
-}
-.agenda-row p {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  font-size: 9px;
-  margin-top: 6px;
-}
 .footnote {
   font-size: 9px;
   margin: 20px 0;
@@ -841,9 +763,6 @@ footer {
   padding: 6px;
   display: grid;
   place-items: center;
-}
-.menu-toggle {
-  display: none;
 }
 .page-heading {
   margin: 20px 0 30px;
@@ -1229,12 +1148,6 @@ td small {
   .guide-card p {
     font-size: 10px;
   }
-  .agenda-row h4 {
-    font-size: 12px;
-  }
-  .agenda-row p {
-    font-size: 10px;
-  }
 }
 @media (max-width: 1200px) {
   .sidebar {
@@ -1285,7 +1198,7 @@ td small {
     font-size: 9px;
   }
   .bottom-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
   .guide-card h4 {
     font-size: 12px;
@@ -1353,9 +1266,6 @@ td small {
   .main-shell {
     margin-left: 0;
     width: 100%;
-  }
-  .menu-toggle {
-    display: grid;
   }
   .topbar {
     padding: 0 17px;
@@ -1544,4 +1454,476 @@ td small {
 }
 .button-icon {
   padding: 10px;
+}
+/* Sidebar menyusut menjadi ikon; di ponsel tetap berupa laci. */
+@media (min-width: 701px) {
+  .sidebar,
+  .main-shell {
+    transition:
+      width 0.2s,
+      margin 0.2s;
+  }
+  .collapsed .sidebar {
+    width: 76px;
+    padding-left: 12px;
+    padding-right: 12px;
+  }
+  .collapsed .main-shell {
+    margin-left: 76px;
+    width: calc(100% - 76px);
+  }
+  .collapsed .sidebar-text,
+  .collapsed .nav-count {
+    display: none;
+  }
+  .collapsed .workspace-label {
+    visibility: hidden;
+    white-space: nowrap;
+    overflow: hidden;
+  }
+  .collapsed .brand {
+    padding: 0;
+    justify-content: center;
+  }
+  .collapsed .nav-item {
+    justify-content: center;
+    padding: 14px 0;
+  }
+  .collapsed .sidebar-bottom {
+    flex-direction: column;
+  }
+}
+.sidebar-backdrop {
+  position: fixed;
+  inset: 0;
+  border: 0;
+  background: #081c2d66;
+  z-index: 15;
+}
+@media (min-width: 701px) {
+  .sidebar-backdrop {
+    display: none;
+  }
+}
+.login-page {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+}
+.login-card {
+  width: 100%;
+  max-width: 420px;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 36px 32px;
+  display: grid;
+  gap: 16px;
+}
+.login-card small {
+  color: var(--muted);
+  font-size: 12px;
+}
+.login-links {
+  border-top: 1px solid var(--line);
+  padding-top: 18px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 12px;
+  color: var(--green);
+}
+.login-links a {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+/* Panduan mengisi tinggi kalender di sebelahnya. */
+@media (min-width: 1201px) {
+  .bottom-grid {
+    align-items: stretch;
+  }
+  .bottom-grid > section:first-child {
+    display: flex;
+    flex-direction: column;
+  }
+  .bottom-grid .guide-grid {
+    flex: 1;
+    grid-template-columns: 1fr;
+    grid-auto-rows: 1fr;
+  }
+  .bottom-grid .guide-card {
+    gap: 18px;
+    padding: 15px 22px;
+  }
+  .bottom-grid .guide-card h4 {
+    font-size: 14px;
+  }
+  .bottom-grid .guide-card p {
+    font-size: 12px;
+  }
+}
+.preferences {
+  display: flex;
+  gap: 4px;
+}
+.preferences .icon-button {
+  padding: 8px;
+  border-radius: 8px;
+}
+.preferences .icon-button:hover {
+  background: #eef4f0;
+}
+.login-page .preferences {
+  position: fixed;
+  top: 20px;
+  right: 24px;
+}
+/* Tooltip selalu berlawanan dengan warna halaman agar terbaca di kedua tema. */
+.tooltip {
+  position: relative;
+}
+.tooltip::after {
+  content: attr(data-tooltip);
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 30;
+  padding: 7px 10px;
+  border-radius: 6px;
+  background: #102e25;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.3;
+  white-space: nowrap;
+  box-shadow: 0 4px 16px #0003;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+.tooltip:focus-visible::after {
+  opacity: 1;
+  visibility: visible;
+}
+@media (hover: hover) {
+  .tooltip:hover::after {
+    opacity: 1;
+    visibility: visible;
+  }
+}
+.mini-calendar {
+  background: #f5f7fa;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  padding: 24px;
+  min-height: 420px;
+}
+.mini-head,
+.mini-upcoming {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.mini-head h2 {
+  font-size: 20px;
+  margin-right: auto;
+}
+.mini-head button {
+  width: 38px;
+  height: 38px;
+  display: grid;
+  place-items: center;
+  background: #fff;
+  border: 1px solid #dfe6ea;
+  border-radius: 50%;
+}
+.mini-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 6px;
+  margin: 18px 0;
+  text-align: center;
+  font-size: 13px;
+}
+.mini-weekday {
+  padding: 6px 0;
+  font-size: 12px;
+  color: #51626f;
+}
+.mini-day {
+  height: 42px;
+  display: grid;
+  place-items: center;
+  background: #fff;
+  border: 2px solid transparent;
+  border-radius: 12px;
+  font-weight: 600;
+}
+.mini-day.outside {
+  background: none;
+  color: #9aa5ad;
+  font-weight: 400;
+}
+.mini-day.busy {
+  background: #1f2d3d;
+  color: #fff;
+}
+.mini-day.busy.outside {
+  opacity: 0.45;
+}
+.mini-day.today {
+  border-color: #2b5c9e;
+}
+.mini-day.today:not(.busy) {
+  color: #2b5c9e;
+}
+.mini-day.today.busy {
+  border-color: #7fb0ec;
+}
+.mini-upcoming {
+  justify-content: space-between;
+  border-top: 1px solid #dfe5ea;
+  padding-top: 18px;
+}
+.mini-upcoming h3 {
+  font-size: 15px;
+}
+.mini-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 18px 0;
+}
+.mini-item > div:nth-child(2) {
+  flex: 1;
+  min-width: 0;
+}
+.mini-initials {
+  width: 40px;
+  height: 40px;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  border-radius: 12px;
+  background: #e0e8ef;
+  color: #2b5c9e;
+  font-size: 12px;
+  font-weight: 700;
+}
+.mini-item h4,
+.mini-item p {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mini-item h4 {
+  font-size: 13px;
+}
+.mini-item p,
+.mini-meta time {
+  font-size: 11px;
+  color: #5f6e79;
+}
+.mini-meta {
+  display: grid;
+  justify-items: end;
+  gap: 5px;
+  flex-shrink: 0;
+}
+.pill {
+  padding: 3px 11px;
+  border: 1px solid #e5d3a8;
+  border-radius: 99px;
+  background: #fbf4e2;
+  color: #7f6126;
+  font-size: 11px;
+  font-weight: 600;
+}
+.pill.approved {
+  border-color: #b3dcc0;
+  background: #eaf6ee;
+  color: #2f7548;
+}
+/* Mode gelap */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --navy: #e6efec;
+  --line: #2a3a36;
+  --muted: #9fb0aa;
+}
+[data-theme="dark"] body {
+  background: #0f1a19;
+}
+[data-theme="dark"]
+  :is(
+    .sidebar,
+    .stats,
+    .course-card,
+    .guide-card,
+    .search,
+    .table-wrap,
+    .calendar,
+    .dialog-content,
+    .lesson-list button,
+    .login-card
+  ) {
+  background: #172523;
+}
+[data-theme="dark"] .topbar {
+  background: #172523e6;
+}
+[data-theme="dark"]
+  :is(
+    .button.secondary,
+    .inline-actions button,
+    .dialog-content input,
+    .dialog-content textarea,
+    .dialog-content select
+  ) {
+  background: #1e2f2c;
+  border-color: #3a4d48;
+  color: #dbe7e2;
+}
+[data-theme="dark"]
+  :is(
+    .guide-icon,
+    .lesson-number,
+    .weekday,
+    .day.muted,
+    th,
+    .info-box,
+    .step > span,
+    .day button,
+    .nav-item:hover,
+    .preferences .icon-button:hover
+  ) {
+  background: #20322e;
+  border-color: #2f433e;
+  color: #a9d3c1;
+}
+[data-theme="dark"] .nav-item {
+  color: #a3b4ae;
+}
+[data-theme="dark"] .nav-item.active {
+  background: #1f3f36;
+  color: #86d6bb;
+}
+[data-theme="dark"] .nav-count {
+  background: #2b4b42;
+}
+[data-theme="dark"]
+  :is(.text-button, .brand-sub, .login-links, .button.ghost, .help-icon) {
+  color: #6fcbb0;
+}
+[data-theme="dark"]
+  :is(
+    .workspace-label,
+    .breadcrumb span,
+    .demo-note,
+    .eyebrow,
+    .course-category,
+    .course-meta,
+    .course-body h3 svg,
+    .footnote,
+    footer,
+    .lesson-list small,
+    .lesson-list svg,
+    .guide-card > svg,
+    .dialog-close
+  ) {
+  color: #93a59e;
+}
+[data-theme="dark"] .course-meta {
+  border-color: var(--line);
+}
+[data-theme="dark"] .course-card:hover {
+  box-shadow: 0 12px 30px #0006;
+}
+[data-theme="dark"] .mint {
+  background: #21443a;
+  color: #9fdcc4;
+}
+[data-theme="dark"] .blue {
+  background: #21384d;
+  color: #a5cbec;
+}
+[data-theme="dark"] .peach {
+  background: #48351f;
+  color: #ecc49b;
+}
+[data-theme="dark"] .lavender {
+  background: #352f4c;
+  color: #cbbdee;
+}
+[data-theme="dark"] .level-label {
+  background: #0000004d;
+  border-color: #ffffff2b;
+}
+[data-theme="dark"] :is(.art-circle) {
+  background: #ffffff14;
+}
+[data-theme="dark"] .course-art:after {
+  border-color: #ffffff22;
+}
+[data-theme="dark"] :is(.badge, .pill) {
+  background: #41351b;
+  border-color: #655326;
+  color: #ecd08d;
+}
+[data-theme="dark"] :is(.badge.approved, .pill.approved) {
+  background: #1c4030;
+  border-color: #2f6248;
+  color: #97dcb2;
+}
+[data-theme="dark"] .calendar-appointment {
+  background: #22364a;
+  color: #b3d0ea;
+}
+[data-theme="dark"] .anatomy-empty {
+  background: #172523;
+  border-color: var(--line);
+  color: #a9d3c1;
+}
+[data-theme="dark"] .avatar {
+  border-color: #172523;
+}
+[data-theme="dark"] .mini-calendar {
+  background: #172523;
+}
+[data-theme="dark"] .mini-day:not(.outside, .busy) {
+  background: #20302d;
+}
+[data-theme="dark"] .mini-head button {
+  background: #20302d;
+  border-color: #3a4d48;
+}
+[data-theme="dark"] .mini-day.outside {
+  color: #7f918a;
+}
+[data-theme="dark"] .mini-day.busy {
+  background: #dbe9e4;
+  color: #12211e;
+}
+[data-theme="dark"] .mini-day.today {
+  border-color: #7fb0ec;
+}
+[data-theme="dark"] .mini-day.today:not(.busy) {
+  color: #a5c9f5;
+}
+[data-theme="dark"] .mini-upcoming {
+  border-color: var(--line);
+}
+[data-theme="dark"] .mini-initials {
+  background: #24384c;
+  color: #a5c9f5;
+}
+[data-theme="dark"] :is(.mini-weekday, .mini-item p, .mini-meta time) {
+  color: #a3b4ae;
+}
+[data-theme="dark"] .tooltip::after {
+  background: #e6efec;
+  color: #12211e;
 }

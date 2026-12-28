@@ -1,0 +1,72 @@
+"use client";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { Activity, ArrowLeft, ArrowRight } from "lucide-react";
+import { Button } from "./ui/button";
+import Preferences from "./preferences";
+import { DEMO_ROLE_KEY, demo } from "@/lib/demo";
+import { usePreferences } from "@/lib/preferences";
+export default function Login() {
+  const { tr } = usePreferences();
+  const router = useRouter();
+  return (
+    <main className="login-page">
+      <Preferences />
+      <section className="login-card">
+        <span className="brand-mark">
+          <Activity size={25} />
+        </span>
+        <h1>{tr("Login Diklat", "Diklat Login")}</h1>
+        <p>
+          {tr(
+            "Khusus tim Diklat untuk menambah materi, menerbitkan agenda, dan memutuskan appointment. Murid dapat belajar tanpa login.",
+            "For the Diklat team to add material, publish events and decide on appointments. Students can learn without logging in.",
+          )}
+        </p>
+        {demo ? (
+          <>
+            <Button
+              onClick={() => {
+                sessionStorage.setItem(DEMO_ROLE_KEY, "staff");
+                router.push("/");
+              }}
+            >
+              {tr("Masuk sebagai Diklat", "Log in as Diklat")}{" "}
+              <ArrowRight size={17} />
+            </Button>
+            <small>
+              {tr(
+                "Mode demo: login hanya simulasi, tanpa akun Discord.",
+                "Demo mode: login is simulated, no Discord account needed.",
+              )}
+            </small>
+          </>
+        ) : (
+          <>
+            <a className="button" href="/api/auth/discord">
+              {tr("Masuk dengan Discord", "Log in with Discord")}{" "}
+              <ArrowRight size={17} />
+            </a>
+            <small>
+              {tr(
+                "Memerlukan role Direksi atau FTO di server SMMC.",
+                "Requires the Direksi or FTO role on the SMMC server.",
+              )}
+            </small>
+          </>
+        )}
+        <div className="login-links">
+          <Link href="/">
+            <ArrowLeft size={15} /> {tr("Kembali", "Back")}
+          </Link>
+          <Link href="/?contact=1">
+            {tr(
+              "Belum punya akses? Hubungi Direksi",
+              "No access yet? Contact the Board",
+            )}
+          </Link>
+        </div>
+      </section>
+    </main>
+  );
+}

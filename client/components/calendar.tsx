@@ -9,7 +9,8 @@ import {
 } from "lucide-react";
 import { Dialog } from "./ui/dialog";
 import type { Appointment } from "@/lib/content";
-type Event = {
+import { usePreferences } from "@/lib/preferences";
+export type Event = {
   id: string;
   title: string;
   type: string;
@@ -19,6 +20,13 @@ type Event = {
   registeredCount?: number;
   registered?: boolean;
 };
+// Agenda dari server, atau dari browser pada mode demo.
+export async function loadEvents(demo: boolean): Promise<Event[]> {
+  if (demo) return JSON.parse(localStorage.getItem("smmc-events") || "[]");
+  const r = await fetch("/api/events");
+  if (!r.ok) throw Error("Gagal memuat");
+  return r.json();
+}
 const isFull = (e: Event) => (e.registeredCount ?? 0) >= e.capacity;
 export default function Calendar({
   appointments,
@@ -29,6 +37,7 @@ export default function Calendar({
   staff: boolean;
   demo: boolean;
 }) {
+  const { tr, tv, te, locale } = usePreferences();
   const [month, setMonth] = useState(
       new Date(new Date().getFullYear(), new Date().getMonth(), 1),
     ),
@@ -36,20 +45,12 @@ export default function Calendar({
     [open, setOpen] = useState(false),
     [selected, setSelected] = useState<Event | null>(null),
     [message, setMessage] = useState(""),
+    [loadFailed, setLoadFailed] = useState(false),
     [busy, setBusy] = useState(false);
   useEffect(() => {
-    if (demo) {
-      try {
-        setEvents(JSON.parse(localStorage.getItem("smmc-events") || "[]"));
-      } catch {}
-    } else
-      fetch("/api/events")
-        .then((r) => {
-          if (!r.ok) throw Error("Gagal memuat");
-          return r.json();
-        })
-        .then(setEvents)
-        .catch(() => setMessage("Agenda belum dapat dimuat."));
+    loadEvents(demo)
+      .then(setEvents)
+      .catch(() => setLoadFailed(true));
   }, [demo]);
   function save(list: Event[]) {
     setEvents(list);
@@ -63,7 +64,7 @@ export default function Calendar({
     const data = { ...f, capacity: Number(f.capacity) };
     try {
       if (new Date(`${f.date}T${f.time}:00+07:00`).getTime() <= Date.now())
-        throw Error("Pilih jadwal mendatang.");
+        throw Error(tr("Pilih jadwal mendatang.", "Choose a future time."));
       let event = { ...data, id: crypto.randomUUID() } as Event;
       if (!demo) {
         const r = await fetch("/api/events", {
@@ -72,12 +73,12 @@ export default function Calendar({
           body: JSON.stringify(data),
         });
         if (!r.ok)
-          throw Error((await r.json()).message || "Agenda gagal dibuat");
+          throw Error(te((await r.json()).message || "Agenda gagal dibuat"));
         event = { ...(await r.json()), registeredCount: 0 };
       }
       save([...events, event]);
       setOpen(false);
-      setMessage("Agenda berhasil diterbitkan.");
+      setMessage(tr("Agenda berhasil diterbitkan.", "Event published."));
     } catch (e) {
       setMessage((e as Error).message);
     } finally {
@@ -88,13 +89,16 @@ export default function Calendar({
     if (!selected) return;
     setBusy(true);
     try {
-      if (selected.registered) throw Error("Kamu sudah terdaftar.");
-      if (isFull(selected)) throw Error("Kapasitas agenda sudah penuh.");
+      if (selected.registered)
+        throw Error(tr("Kamu sudah terdaftar.", "You are already registered."));
+      if (isFull(selected))
+        throw Error(tr("Kapasitas agenda sudah penuh.", "This event is full."));
       if (!demo) {
         const r = await fetch(`/api/events/${selected.id}/join`, {
           method: "POST",
         });
-        if (!r.ok) throw Error((await r.json()).message || "Pendaftaran gagal");
+        if (!r.ok)
+          throw Error(te((await r.json()).message || "Pendaftaran gagal"));
       }
       const joined = {
         ...selected,
@@ -105,8 +109,11 @@ export default function Calendar({
       setSelected(joined);
       setMessage(
         demo
-          ? "Pendaftaran demo tersimpan di browser."
-          : "Pendaftaran berhasil.",
+          ? tr(
+              "Pendaftaran demo tersimpan di browser.",
+              "Demo registration saved in this browser.",
+            )
+          : tr("Pendaftaran berhasil.", "You are registered."),
       );
     } catch (e) {
       setMessage((e as Error).message);
@@ -118,7 +125,7 @@ export default function Calendar({
     <>
       <div className="calendar-head">
         <h2>
-          {month.toLocaleDateString("id-ID", {
+          {month.toLocaleDateString(locale, {
             month: "long",
             year: "numeric",
           })}
@@ -131,11 +138,11 @@ export default function Calendar({
                 setOpen(true);
               }}
             >
-              <Plus size={15} /> Agenda baru
+              <Plus size={15} /> {tr("Agenda baru", "New event")}
             </button>
           )}
           <button
-            aria-label="Bulan sebelumnya"
+            aria-label={tr("Bulan sebelumnya", "Previous month")}
             onClick={() =>
               setMonth(new Date(month.getFullYear(), month.getMonth() - 1, 1))
             }
@@ -149,10 +156,10 @@ export default function Calendar({
               )
             }
           >
-            Hari ini
+            {tr("Hari ini", "Today")}
           </button>
           <button
-            aria-label="Bulan berikutnya"
+            aria-label={tr("Bulan berikutnya", "Next month")}
             onClick={() =>
               setMonth(new Date(month.getFullYear(), month.getMonth() + 1, 1))
             }
@@ -161,17 +168,24 @@ export default function Calendar({
           </button>
         </div>
       </div>
+      {loadFailed && (
+        <p role="status" className="info-box">
+          {tr("Agenda belum dapat dimuat.", "Events could not be loaded.")}
+        </p>
+      )}
       {message && (
         <p role="status" className="info-box">
           {message}
         </p>
       )}
       <div className="calendar">
-        {["Sen", "Sel", "Rab", "Kam", "Jum", "Sab", "Min"].map((d) => (
-          <div className="weekday" key={d}>
-            {d}
-          </div>
-        ))}
+        {tr("Sen Sel Rab Kam Jum Sab Min", "Mon Tue Wed Thu Fri Sat Sun")
+          .split(" ")
+          .map((d) => (
+            <div className="weekday" key={d}>
+              {d}
+            </div>
+          ))}
         {Array.from({ length: (month.getDay() + 6) % 7 }, (_, i) => (
           <div className="day muted" key={"e" + i} />
         ))}
@@ -210,7 +224,7 @@ export default function Calendar({
                   .map((a) => (
                     <div className="calendar-appointment" key={a.id}>
                       {a.time} · {a.title}
-                      <small>{a.status}</small>
+                      <small>{tv(a.status)}</small>
                     </div>
                   ))}
               </div>
@@ -219,11 +233,17 @@ export default function Calendar({
         )}
       </div>
       <p className="footnote">
-        Jadwal dalam WIB. Agenda pelatihan dan pendaftaran diterbitkan oleh
-        Diklat.
+        {tr(
+          "Jadwal dalam WIB. Agenda pelatihan dan pendaftaran diterbitkan oleh Diklat.",
+          "Times are in WIB. Training and registration events are published by Diklat.",
+        )}
       </p>
       <Dialog
-        title={open ? "Terbitkan agenda" : selected?.title || "Agenda"}
+        title={
+          open
+            ? tr("Terbitkan agenda", "Publish event")
+            : selected?.title || "Agenda"
+        }
         open={open || !!selected}
         onOpenChange={(v) => {
           if (!v) {
@@ -235,20 +255,22 @@ export default function Calendar({
         {open ? (
           <form onSubmit={create}>
             <label>
-              Judul agenda
+              {tr("Judul agenda", "Event title")}
               <input name="title" required minLength={3} maxLength={120} />
             </label>
             <div className="form-grid">
               <label>
-                Jenis
+                {tr("Jenis", "Type")}
                 <select name="type">
-                  <option>Pelatihan</option>
-                  <option>Pendaftaran calon baru</option>
-                  <option>Ujian bersama</option>
+                  <option value="Pelatihan">{tv("Pelatihan")}</option>
+                  <option value="Pendaftaran calon baru">
+                    {tv("Pendaftaran calon baru")}
+                  </option>
+                  <option value="Ujian bersama">{tv("Ujian bersama")}</option>
                 </select>
               </label>
               <label>
-                Kapasitas peserta
+                {tr("Kapasitas peserta", "Capacity")}
                 <input
                   name="capacity"
                   type="number"
@@ -259,27 +281,29 @@ export default function Calendar({
                 />
               </label>
               <label>
-                Tanggal
+                {tr("Tanggal", "Date")}
                 <input name="date" type="date" required />
               </label>
               <label>
-                Waktu WIB
+                {tr("Waktu WIB", "Time (WIB)")}
                 <input name="time" type="time" step="3600" required />
               </label>
             </div>
             <button className="button" disabled={busy}>
-              Terbitkan agenda <CalendarDays size={16} />
+              {tr("Terbitkan agenda", "Publish event")}{" "}
+              <CalendarDays size={16} />
             </button>
           </form>
         ) : (
           selected && (
             <>
               <p className="modal-intro">
-                {selected.type} · {selected.date} · {selected.time} WIB
+                {tv(selected.type)} · {selected.date} · {selected.time} WIB
               </p>
               <div className="info-box">
                 <Users size={16} /> {selected.registeredCount ?? 0} /{" "}
-                {selected.capacity} peserta terdaftar
+                {selected.capacity}{" "}
+                {tr("peserta terdaftar", "participants registered")}
               </div>
               <button
                 className="button"
@@ -287,10 +311,13 @@ export default function Calendar({
                 onClick={join}
               >
                 {selected.registered
-                  ? "Sudah terdaftar"
+                  ? tr("Sudah terdaftar", "Already registered")
                   : isFull(selected)
-                    ? "Kapasitas penuh"
-                    : "Ikuti pembelajaran / kegiatan"}
+                    ? tr("Kapasitas penuh", "Full")
+                    : tr(
+                        "Ikuti pembelajaran / kegiatan",
+                        "Join this session / event",
+                      )}
               </button>
             </>
           )

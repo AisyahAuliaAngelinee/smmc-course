@@ -2,7 +2,9 @@
 import { Excalidraw } from "@excalidraw/excalidraw";
 import "@excalidraw/excalidraw/index.css";
 import { useEffect, useState } from "react";
+import { usePreferences } from "@/lib/preferences";
 export default function Whiteboard() {
+  const { lang, theme } = usePreferences();
   const [initial, setInitial] = useState<any>(null);
   const [ready, setReady] = useState(false);
   useEffect(() => {
@@ -17,6 +19,8 @@ export default function Whiteboard() {
       {ready && (
         <Excalidraw
           initialData={initial}
+          theme={theme}
+          langCode={lang === "en" ? "en" : "id-ID"}
           onChange={(elements, appState, files) => {
             try {
               localStorage.setItem(

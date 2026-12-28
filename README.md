@@ -56,7 +56,7 @@ Buat application OAuth dan bot di Discord Developer Portal. Daftarkan redirect U
 
 ## Akses
 
-Semua fitur dapat dipakai tanpa login. Login Discord sebagai Diklat (role DIREKSI, atau Staff Management + FTO) wajib untuk menambah materi, menerbitkan agenda, dan memutuskan appointment. Pada mode demo, tombol "Untuk Diklat" hanya simulasi dan tidak memerlukan login.
+Semua fitur dapat dipakai tanpa login. Login Discord sebagai Diklat (role DIREKSI, atau Staff Management + FTO) wajib untuk menambah materi, menerbitkan agenda, dan memutuskan appointment. Pada mode demo, login di halaman `/login` hanya simulasi dan tidak memerlukan akun Discord.
 
 ## Anatomi
 
@@ -76,6 +76,10 @@ Gunakan browser tanpa login serta akun tanpa role, Staff Management, dan Direksi
 ## Vercel
 
 Buat project frontend dengan root client (preset Next.js) dan backend dengan root server (preset NestJS). Vercel mendeteksi pnpm dari pnpm-lock.yaml dan kolom packageManager. Gunakan MongoDB Atlas. Isi environment masing-masing project; API_INTERNAL_URL menunjuk backend Vercel, CLIENT_ORIGIN domain frontend, callback Discord domain frontend /api/auth/callback. Redeploy setelah perubahan env. Jalankan preview lokal sebelum deployment.
+
+## Bahasa dan tema
+
+Teks antarmuka ditulis berpasangan, `tr("Indonesia", "English")`, dari `usePreferences()` di `client/lib/preferences.ts`. Konten dan padanan nilai database berada di `client/lib/content.ts`; terjemahan atlas 3D berada di `client/lib/anatomy`. Warna mode gelap berada di bagian akhir `client/app/globals.css`.
 
 ## Struktur
 
