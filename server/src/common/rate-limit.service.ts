@@ -19,4 +19,22 @@ export class RateLimitService {
       throw e;
     }
   }
+  // Kuota bersama per jendela waktu; penambahan atomik agar tidak lolos lewat permintaan serentak.
+  async quota(key: string, max: number, seconds: number) {
+    const limits = await this.db.use(RateLimitModel);
+    const window = Math.floor(Date.now() / (seconds * 1000));
+    const used = await limits.findOneAndUpdate(
+      { _id: `${key}:${window}` },
+      {
+        $inc: { count: 1 },
+        $setOnInsert: { expiresAt: new Date((window + 1) * seconds * 1000) },
+      },
+      { upsert: true, returnDocument: "after" },
+    );
+    if ((used?.count ?? 0) > max)
+      throw new HttpException(
+        "Pengajuan tamu sedang penuh. Coba lagi nanti.",
+        429,
+      );
+  }
 }

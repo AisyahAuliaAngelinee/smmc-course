@@ -1,6 +1,16 @@
 import { Schema, model } from "mongoose";
 import { z } from "zod";
-const courseIds = ["trainee", "student", "gp", "specialist"] as const;
+const courseIds = [
+  "trainee",
+  "student",
+  "gp",
+  "specialist",
+  "general",
+  "sop",
+  "uniforms",
+  "pricing",
+  "organization",
+] as const;
 export const materialInput = z
   .object({
     courseId: z.enum(courseIds),

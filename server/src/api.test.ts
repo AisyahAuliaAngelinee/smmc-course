@@ -142,10 +142,6 @@ test("appointment: kepemilikan, bentrok, dan keputusan", async () => {
     (await guest("POST", "/appointments", booking(day(4)))).status,
     429,
   );
-  assert.equal(
-    (await other("POST", "/appointments", booking(day(3)))).status,
-    409,
-  );
   const mine = (await guest("GET", "/appointments")).json;
   assert.equal(mine.length, 1);
   assert.equal("_id" in mine[0], false);
@@ -163,14 +159,83 @@ test("appointment: kepemilikan, bentrok, dan keputusan", async () => {
     201,
   );
 });
-test("slot sama yang dipesan bersamaan hanya berhasil sekali", async () => {
+test("anggota mengunci slot; pesanan bersamaan hanya berhasil sekali", async () => {
+  const { name, ...data } = booking(day(9));
+  const members = await Promise.all(
+    ["m1", "m2", "m3", "m4", "m5"].map((m) => login(m)),
+  );
   const results = await Promise.all(
-    Array.from({ length: 5 }, () =>
-      browser()("POST", "/appointments", booking(day(9))),
+    members.map((m) => m("POST", "/appointments", data)),
+  );
+  assert.deepEqual(
+    results.map((r) => r.status).sort(),
+    [201, 409, 409, 409, 409],
+  );
+  // Slot yang sudah terkunci juga ditolak untuk tamu.
+  assert.equal(
+    (await browser()("POST", "/appointments", booking(day(9)))).status,
+    409,
+  );
+});
+test("tamu tidak dapat menghabiskan slot", async () => {
+  const boss = await login("boss"),
+    member = await login("m6");
+  const { name, ...data } = booking(day(12));
+  const [a, b] = await Promise.all(
+    [0, 1].map(() => browser()("POST", "/appointments", booking(day(12)))),
+  );
+  assert.deepEqual([a.status, b.status], [201, 201]);
+  // Persetujuan bersamaan untuk slot yang sama hanya berhasil sekali.
+  const approved = await Promise.all(
+    [a, b].map((r) =>
+      boss("PATCH", "/appointments/" + r.json.id, { status: "Disetujui" }),
     ),
   );
-  assert.equal(results.filter((r) => r.status === 201).length, 1);
-  assert.equal(results.filter((r) => r.status === 409).length, 4);
+  assert.deepEqual(approved.map((r) => r.status).sort(), [200, 409]);
+  assert.equal((await member("POST", "/appointments", data)).status, 409);
+  // Pengajuan tamu yang masih menunggu tidak menghalangi anggota.
+  const free = { ...data, date: day(13) };
+  await browser()("POST", "/appointments", { ...free, name: "Budi" });
+  assert.equal((await member("POST", "/appointments", free)).status, 429);
+  assert.equal(
+    (await (await login("m7"))("POST", "/appointments", free)).status,
+    201,
+  );
+});
+test("pengajuan tamu dibatasi walau cookie dihapus", async () => {
+  const results = await Promise.all(
+    Array.from({ length: 40 }, () =>
+      browser()("POST", "/appointments", booking(day(20))),
+    ),
+  );
+  const accepted = results.filter((r) => r.status === 201).length;
+  assert.ok(accepted > 0 && accepted < 30);
+  assert.equal(results.filter((r) => r.status === 429).length, 40 - accepted);
+  assert.equal(
+    (
+      await (
+        await login("m8")
+      )("POST", "/appointments", {
+        ...booking(day(20)),
+      })
+    ).status,
+    201,
+  );
+});
+test("satu pengunjung maksimal tiga pengajuan menunggu", async () => {
+  const member = await login("m9");
+  const { default: mongoose } = await import("mongoose");
+  const send = async (n: number) => {
+    // Lewati jeda 10 detik antarpengajuan.
+    await mongoose.connection
+      .collection<{ _id: string }>("limits")
+      .deleteOne({ _id: "appointment:m9" });
+    return (await member("POST", "/appointments", booking(day(n)))).status;
+  };
+  assert.deepEqual(
+    [await send(30), await send(31), await send(32), await send(33)],
+    [201, 201, 201, 429],
+  );
 });
 test("agenda: hanya Diklat menerbitkan, kapasitas dijaga", async () => {
   const boss = await login("boss"),
@@ -210,9 +275,44 @@ test("materi: hanya Diklat menambah, publik membaca", async () => {
     400,
   );
   assert.equal((await boss("POST", "/materials", item)).status, 201);
+  for (const courseId of [
+    "general",
+    "sop",
+    "uniforms",
+    "pricing",
+    "organization",
+  ])
+    assert.equal(
+      (await boss("POST", "/materials", { ...item, courseId })).status,
+      201,
+    );
   const [listed] = (await guest("GET", "/materials")).json;
   assert.equal(listed.title, item.title);
   assert.equal("createdBy" in listed, false);
+});
+test("pengumuman: hanya Diklat menerbitkan, publik membaca terbaru dulu", async () => {
+  const boss = await login("boss"),
+    member = await login("murid"),
+    guest = browser();
+  const item = { title: "Pelatihan triase", content: "Pelatihan malam ini." };
+  assert.equal((await guest("POST", "/announcements", item)).status, 401);
+  assert.equal((await member("POST", "/announcements", item)).status, 403);
+  assert.equal(
+    (await boss("POST", "/announcements", { ...item, content: "x" })).status,
+    400,
+  );
+  assert.equal((await boss("POST", "/announcements", item)).status, 201);
+  assert.equal(
+    (await boss("POST", "/announcements", { ...item, title: "Terbaru" }))
+      .status,
+    201,
+  );
+  const { json } = await guest("GET", "/announcements");
+  assert.deepEqual(
+    json.map((a: { title: string }) => a.title),
+    ["Terbaru", item.title],
+  );
+  assert.equal("createdBy" in json[0], false);
 });
 test("kontak: pesan dibersihkan dan dibatasi", async () => {
   const data = { name: "Budi\n`x", role: "Direksi" };

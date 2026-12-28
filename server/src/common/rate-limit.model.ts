@@ -1,9 +1,10 @@
 import { Schema, model } from "mongoose";
-export type RateLimit = { _id: string; expiresAt: Date };
+export type RateLimit = { _id: string; expiresAt: Date; count?: number };
 const schema = new Schema<RateLimit>(
   {
     _id: { type: String, required: true },
     expiresAt: { type: Date, required: true },
+    count: Number,
   },
   { versionKey: false },
 );

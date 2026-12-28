@@ -1,5 +1,6 @@
 import { Module, type INestApplication } from "@nestjs/common";
 import type { Request, Response } from "express";
+import { AnnouncementsModule } from "./announcements/announcements.module.js";
 import { AppointmentsModule } from "./appointments/appointments.module.js";
 import { AuthModule } from "./auth/auth.module.js";
 import { clientOrigin } from "./config.js";
@@ -12,6 +13,7 @@ import { MaterialsModule } from "./materials/materials.module.js";
   imports: [
     DatabaseModule,
     AuthModule,
+    AnnouncementsModule,
     AppointmentsModule,
     EventsModule,
     MaterialsModule,
