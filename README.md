@@ -1,8 +1,29 @@
 # SMMC Course
 
-Portal pembelajaran Rumah Sakit Satu Mimpi dengan tampilan murid dan FTO/Diklat. Next.js App Router client, NestJS server berpola MVC, MongoDB dengan Mongoose, Discord OAuth, Framer Motion, komponen Button bergaya shadcn/ui dengan Animate UI, Radix dialog, dan Excalidraw.
+Portal pembelajaran Rumah Sakit Satu Mimpi (GTA RP) untuk murid dan tim Diklat. Murid membaca course, pengumuman, dan kalender tanpa login; Diklat mengelola semuanya langsung dari portal setelah login Discord.
 
-**Status: implementasi awal tersimpan di GitHub; integrasi produksi dan preview localhost belum diverifikasi.** Lihat [Sprint 01](docs/sprints/SPRINT-01.md) untuk hasil pengujian dan hambatan lingkungan. Proyek tidak otomatis melakukan deployment.
+- Situs: https://smmc-course.vercel.app
+- Spesifikasi: [docs/SPECIFICATION.md](docs/SPECIFICATION.md)
+- Riwayat pengerjaan: [Sprint 01](docs/sprints/SPRINT-01.md), [Sprint 02](docs/sprints/SPRINT-02.md)
+
+## Fitur
+
+| Fitur                  | Untuk semua pengunjung                                      | Tambahan untuk Diklat                                 |
+| ---------------------- | ----------------------------------------------------------- | ----------------------------------------------------- |
+| Ringkasan              | Sorotan pengumuman, jenjang course, panduan, kalender kecil | Kelola course dan panduan dari kartunya               |
+| Pengumuman             | Tabel dan detail pengumuman                                 | Tambah, ubah, hapus satu atau beberapa sekaligus      |
+| Course dan materi      | Materi dengan tab, langkah bergambar, dan lampiran          | Tambah, ubah, hapus, termasuk course dan modul bawaan |
+| Kalender               | Event bulanan, hitung mundur, simpan ke Google Calendar     | Event dengan jam dan menit, ikon, dan warna sendiri   |
+| Anatomi 3D             | Human Atlas 3D dalam bahasa Indonesia atau Inggris          | -                                                     |
+| Pencarian dan tampilan | Pencarian di navbar, dua bahasa, mode terang dan gelap      | -                                                     |
+
+Appointment dan kanvas anotasi (Excalidraw) disembunyikan sementara. Ubah nilainya menjadi `true` di `client/lib/features.ts` untuk menampilkannya kembali; data dan API appointment tetap ada.
+
+## Teknologi
+
+- Client: Next.js App Router, React, Framer Motion, Radix UI, Animate UI, React DayPicker, dan Sonner. Komponennya mengikuti gaya shadcn/ui dengan CSS biasa di `client/app/globals.css`, tanpa Tailwind.
+- Server: NestJS berpola MVC, Mongoose, dan Zod.
+- Layanan: MongoDB Atlas, Discord OAuth, dan Vercel.
 
 ## Jalankan lokal
 
@@ -22,9 +43,11 @@ pnpm install
 pnpm dev
 ```
 
-Buka http://localhost:3000. API berada di http://127.0.0.1:4000. File environment lokal sudah disediakan dengan konfigurasi nonsecret; isi nilai kosong melalui editor lokal. Jangan kirim secret dalam chat atau commit.
+Buka http://localhost:3000. API berada di http://127.0.0.1:4000. Sebelum menjalankan pertama kali, salin `client/.env.example` menjadi `client/.env.local` dan `server/.env.example` menjadi `server/.env`, lalu isi nilainya lewat editor lokal. Jangan kirim secret dalam chat atau commit.
 
-Mode demo client menggunakan data simulasi, menyimpan appointment/materi/agenda/pengumuman/canvas pada browser, dan tidak mengirim pesan Discord. Atur NEXT_PUBLIC_DEMO_MODE=false untuk integrasi nyata. Jangan aktifkan demo pada deployment produksi.
+Buka portal lewat localhost, bukan 127.0.0.1, agar sesuai dengan CLIENT_ORIGIN dan redirect URI Discord. Jika MONGODB_URI di `server/.env` menunjuk ke database produksi, perubahan dari komputer lokal langsung terlihat di situs.
+
+Mode demo client menyimpan course, materi, event, dan pengumuman pada browser serta tidak mengirim pesan Discord. Atur NEXT_PUBLIC_DEMO_MODE=false untuk integrasi nyata. Build di Vercel sengaja digagalkan bila mode demo aktif.
 
 ## Environment
 
@@ -53,15 +76,15 @@ Nilai rahasia tidak didokumentasikan.
 
 Buat application di Discord Developer Portal dan daftarkan redirect URI sesuai server/.env. Login tidak memerlukan bot atau hak admin server: role dibaca lewat izin `guilds.members.read` dari pengguna yang login. Hanya pemilik role DIREKSI atau Staff Management yang dapat login.
 
-Bot hanya diperlukan untuk Hubungi Direksi dan harus diundang oleh admin server. Berikan View Channel dan Send Messages untuk chat-ooc. Pastikan bot boleh mention role Direksi. Salin ID role dan channel menggunakan Developer Mode. Portal memeriksa role berdasarkan ID, bukan nama. Jangan gunakan permission Administrator bila tidak diperlukan.
+Bot hanya diperlukan untuk Hubungi Direksi; tanpa bot, form itu tidak dapat mengirim pesan. Bot harus diundang oleh admin server. Berikan View Channel dan Send Messages untuk chat-ooc. Pastikan bot boleh mention role Direksi. Salin ID role dan channel menggunakan Developer Mode. Portal memeriksa role berdasarkan ID, bukan nama. Jangan gunakan permission Administrator bila tidak diperlukan.
 
 ## Akses
 
-Semua fitur dapat dipakai tanpa login. Login Discord sebagai Diklat (role DIREKSI atau Staff Management) wajib untuk membuat, mengubah, dan menghapus materi, pengumuman, agenda, dan appointment. Nama, foto, dan role yang tampil mengikuti profil pengguna di server Discord. Pada mode demo, login di halaman `/login` hanya simulasi dan tidak memerlukan akun Discord.
+Semua fitur untuk murid dapat dipakai tanpa login. Login Discord sebagai Diklat (role DIREKSI atau Staff Management) wajib untuk membuat, mengubah, dan menghapus course, materi, pengumuman, event, dan appointment; keduanya memiliki hak yang sama. Nama, foto, dan role yang tampil mengikuti profil pengguna di server Discord. Pada mode demo, login di halaman `/login` hanya simulasi dan tidak memerlukan akun Discord.
 
 ## Anatomi
 
-Jalankan `node scripts/setup-anatomy.mjs` setelah jaringan tersedia. Skrip mengambil repository yang diminta, menjalankan build upstream, lalu menyalin dist ke client/public/anatomy. Set NEXT_PUBLIC_ANATOMY_URL=/anatomy/index.html dan restart client. Atribusi upstream dipertahankan. Jangan commit folder vendor atau menghapus atribusi model.
+Di Vercel, atlas dibangun otomatis pada setiap deployment client. Untuk komputer lokal, jalankan `node scripts/setup-anatomy.mjs` dengan koneksi internet, lalu set NEXT_PUBLIC_ANATOMY_URL=/anatomy/index.html dan restart client. Skrip mengambil versi Human Atlas 3D yang sudah dikunci, membangunnya, lalu menyalin hasilnya ke client/public/anatomy. Jangan commit folder vendor atau menghapus atribusi model.
 
 ## Verifikasi
 
@@ -72,11 +95,13 @@ pnpm test
 
 `pnpm test` menguji API terhadap MongoDB sementara di memori dengan Discord tiruan. Jalankan pertama kali dengan internet karena binary MongoDB (sekitar 85 MB) diunduh sekali.
 
-Gunakan browser tanpa login serta akun tanpa role, Staff Management, dan Direksi untuk memeriksa bahwa hanya Diklat yang dapat menambah materi dan agenda. Uji bentrok slot, penolakan/cancel, logout, OAuth state kedaluwarsa, tampilan mobile, keyboard dialog, dan kanvas.
+Ada 28 pengujian: 6 untuk aturan akses dan waktu, 22 untuk API. Tampilan belum memiliki pengujian otomatis di repository, jadi periksa perubahan UI di browser: sebagai tamu dan sebagai Diklat, di desktop dan ponsel, mode terang dan gelap, serta bahasa Indonesia dan Inggris.
 
 ## Vercel
 
-Buat project frontend dengan root client (preset Next.js) dan backend dengan root server (preset NestJS). Vercel mendeteksi pnpm dari pnpm-lock.yaml dan kolom packageManager. Gunakan MongoDB Atlas. Isi environment masing-masing project; API_INTERNAL_URL menunjuk backend Vercel, CLIENT_ORIGIN domain frontend, callback Discord domain frontend /api/auth/callback. Redeploy setelah perubahan env. Jalankan preview lokal sebelum deployment.
+Dua project memakai repository ini: `smmc-course` dengan root client (preset Next.js) dan `smmc-course-api` dengan root server (preset NestJS, region Singapura). Setiap push ke `main` otomatis men-deploy keduanya, jadi jalankan verifikasi sebelum push.
+
+Isi environment di masing-masing project: API_INTERNAL_URL menunjuk ke backend Vercel, CLIENT_ORIGIN ke domain client, dan DISCORD_REDIRECT_URI ke domain client dengan path /api/auth/callback. Deploy ulang setelah mengubah environment.
 
 ## Bahasa dan tema
 
@@ -84,7 +109,16 @@ Teks antarmuka ditulis berpasangan, `tr("Indonesia", "English")`, dari `usePrefe
 
 ## Struktur
 
-client/app, client/components, client/lib, client/public/assets; server/src; docs/sprints; scripts; assets.
+| Folder            | Isi                                                                           |
+| ----------------- | ----------------------------------------------------------------------------- |
+| client/app        | Halaman, layout, dan CSS                                                      |
+| client/components | Komponen fitur; `ui/` berisi komponen dasar bergaya shadcn/ui                 |
+| client/lib        | Konten bawaan, terjemahan, pemanggilan API, dan sakelar fitur (`features.ts`) |
+| server/src        | API, satu folder per fitur                                                    |
+| docs              | Spesifikasi dan catatan sprint                                                |
+| scripts           | Pemasangan Human Atlas 3D                                                     |
+
+Course, panduan, dan modul bawaan berada di kode client. Database hanya menyimpan perubahannya dengan ID yang sama; yang dihapus ditandai `hidden`.
 
 Server memakai pola MVC dengan satu folder per fitur (auth, announcements, appointments, courses, events, images, materials, contact):
 
@@ -106,11 +140,9 @@ Repository: https://github.com/AisyahAuliaAngelinee/smmc-course (private). Topic
 - https://docs.nestjs.com
 - https://animate-ui.com/docs
 - https://ui.shadcn.com
+- https://daypicker.dev
+- https://sonner.emilkowal.ski
 - https://docs.discord.com/developers/topics/oauth2
 - https://vercel.com/docs/frameworks/backend/nestjs
 
 Identitas font referensi tidak diketahui; digunakan padanan Manrope/DM Sans. Seluruh konten SOP yang ditranskripsikan adalah untuk simulasi GTA RP.
-
-## Status environment pengerjaan
-
-Dependency client dan server terpasang dengan pnpm (pnpm-lock.yaml per folder). Typecheck client, typecheck server, dan 26 pengujian (kebijakan dan API) lulus. Preview localhost di browser, login Discord nyata, koneksi MongoDB Atlas, dan aset Human Atlas 3D belum diverifikasi. Buka portal melalui http://localhost:3000, bukan 127.0.0.1, agar sesuai dengan CLIENT_ORIGIN dan redirect URI Discord. File .env lokal tidak diunggah ke GitHub.
