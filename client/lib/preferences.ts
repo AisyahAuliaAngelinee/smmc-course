@@ -45,6 +45,9 @@ export function usePreferences() {
     tr: (id: string, en: string) => (lang === "en" ? en : id),
     // Teks konten dari lib/content.
     tx: (text: Text) => text[lang],
+    // Konten buatan pengelola; tanpa terjemahan tetap memakai teks aslinya.
+    tl: <T extends { en?: object }>(item: T): T =>
+      lang === "en" ? { ...item, ...item.en } : item,
     // Nilai yang tersimpan di database tetap berbahasa Indonesia.
     tv: (value: string) => (lang === "en" && values[value]) || value,
     // Pesan kesalahan dari server.

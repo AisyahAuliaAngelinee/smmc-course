@@ -27,7 +27,7 @@ export default function Guide({ module }: { module: Module }) {
     [closed, setClosed] = useState(false),
     // Langkah yang dilipat, sebagai "tab-langkah".
     [folded, setFolded] = useState<string[]>([]);
-  const { sections, content, link, guide, files = [] } = module;
+  const { sections, content, link, guide, files = [], images = [] } = module;
   const steps = (sections[tab] || sections[0])?.steps || [];
   return (
     <>
@@ -48,6 +48,20 @@ export default function Guide({ module }: { module: Module }) {
         </p>
       )}
       {!guide && content && <p className="material-content">{content}</p>}
+      {images.length > 0 && (
+        <div className="material-images">
+          {images.map((src) => (
+            <img
+              className="step-image"
+              key={src}
+              src={src}
+              alt={module.title}
+              loading="lazy"
+              referrerPolicy="no-referrer"
+            />
+          ))}
+        </div>
+      )}
       {sections.length > 1 && (
         <div className="guide-tabs">
           {sections.map((s, i) => (

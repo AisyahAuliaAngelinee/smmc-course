@@ -8,6 +8,7 @@ export type Event = {
   color?: string;
   date: string;
   time: string;
+  en?: { title: string; desc: string };
 };
 export const EVENT_COLOR = "#1f7a63";
 export const EVENT_ICON: IconName = "calendar";

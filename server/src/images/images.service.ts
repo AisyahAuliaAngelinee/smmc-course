@@ -65,6 +65,7 @@ export class ImagesService {
   private async removeUnused() {
     const materials = await this.db.use(MaterialModel);
     const urls = await Promise.all([
+      materials.distinct("images"),
       materials.distinct("sections.steps.image"),
       materials.distinct("files.url"),
     ]);

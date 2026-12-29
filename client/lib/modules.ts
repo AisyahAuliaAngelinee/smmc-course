@@ -16,7 +16,7 @@ export type Module = Material & {
 type Translate = (text: Text) => string;
 export const isBuiltin = (id: string) => id.startsWith("builtin-");
 export const hasContent = (m: Module) =>
-  !!m.content || m.sections.length > 0 || !!m.link || !!m.files?.length;
+  !!m.content || !!m.images?.length || m.sections.length > 0 || !!m.link || !!m.files?.length;
 const slug = (text: string) =>
   text
     .toLowerCase()
@@ -56,6 +56,15 @@ function fromGuide(g: Guide, t: Translate): Module {
 export function allModules(materials: Material[], t: Translate): Module[] {
   const english = t({ id: "id", en: "en" }) === "en";
   const saved = new Map(materials.map((m) => [m.id, m]));
+  const localized = (m: Material) => {
+    const text = (english && m.en) || m;
+    return {
+      ...m,
+      title: text.title,
+      content: text.content,
+      sections: text.sections || [],
+    };
+  };
   const builtin: Module[] = [
     ...guides.map((g) => fromGuide(g, t)),
     ...courses.flatMap((c) =>
@@ -76,19 +85,11 @@ export function allModules(materials: Material[], t: Translate): Module[] {
       .filter((m) => !saved.get(m.id)?.hidden)
       .map((m) => {
         const edited = saved.get(m.id);
-        if (!edited) return m;
-        const text = (english && edited.en) || edited;
-        return {
-          ...m,
-          ...edited,
-          title: text.title,
-          content: text.content,
-          sections: text.sections || [],
-        };
+        return edited ? { ...m, ...localized(edited) } : m;
       }),
     ...materials
       .filter((m) => !isBuiltin(m.id))
-      .map((m) => ({ ...m, sections: m.sections || [], builtin: false })),
+      .map((m) => ({ ...localized(m), builtin: false })),
   ];
 }
 export function courseModules(modules: Module[], courseId: string) {

@@ -1,4 +1,4 @@
-// Pilihan ikon untuk course dan event; sama dengan daftar di client/lib/icons.ts.
+// Pilihan ikon untuk course, materi, dan event; sama dengan daftar di client/lib/icons.ts.
 export const icons = [
   "book",
   "stethoscope",

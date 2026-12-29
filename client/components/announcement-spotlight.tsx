@@ -11,13 +11,14 @@ import {
 import { usePreferences } from "@/lib/preferences";
 const NEW_FOR = 3 * 86400000;
 export function AnnouncementDialog({
-  item,
+  item: original,
   onClose,
 }: {
   item: Announcement | null;
   onClose: () => void;
 }) {
-  const { tr, locale } = usePreferences();
+  const { tr, tl, locale } = usePreferences();
+  const item = original && tl(original);
   return (
     <Dialog
       title={item?.title || tr("Pengumuman", "Announcement")}
@@ -45,8 +46,8 @@ export default function AnnouncementSpotlight({
   // Hanya untuk pengelola.
   onManage?: () => void;
 }) {
-  const { tr, locale } = usePreferences();
-  const [items, setItems] = useState<Announcement[]>([]),
+  const { tr, tl, locale } = usePreferences();
+  const [saved, setItems] = useState<Announcement[]>([]),
     [index, setIndex] = useState(0),
     [reading, setReading] = useState<Announcement | null>(null);
   useEffect(() => {
@@ -54,6 +55,7 @@ export default function AnnouncementSpotlight({
       .then(setItems)
       .catch(() => {});
   }, [demo]);
+  const items = saved.map(tl);
   const item = items[index];
   // Dashboard tidak menampilkan bagian kosong.
   if (!item) return null;

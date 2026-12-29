@@ -40,6 +40,8 @@ export function secure(app: INestApplication) {
       return res.status(403).json({ message: "Origin tidak diizinkan" });
     next();
   });
+  // Materi panjang beserta terjemahannya bisa melebihi batas bawaan 100 KB.
+  (app as NestExpressApplication).useBodyParser("json", { limit: "1mb" });
   // Unggahan dikirim sebagai file mentah, bukan JSON.
   (app as NestExpressApplication).useBodyParser("raw", {
     type: ["image/*"],

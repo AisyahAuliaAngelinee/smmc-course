@@ -60,7 +60,10 @@ export class EventsService {
       throw new BadRequestException(
         "Pilih jadwal mendatang, maksimal satu tahun.",
       );
-    await events.updateOne({ id }, { $set: data });
+    await events.updateOne(
+      { id },
+      { $set: data, ...(data.en ? {} : { $unset: { en: 1 } }) },
+    );
   }
   async remove(id: string) {
     const events = await this.db.use(EventModel);

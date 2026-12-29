@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
 import { ArrowRight } from "lucide-react";
+import EnglishFields, { useEnglish, type EnglishField } from "./english-fields";
 import IconPicker from "./icon-picker";
 import { Select } from "./ui/select";
 import type { Course } from "@/lib/courses";
@@ -15,28 +16,56 @@ const COLORS = [
 ] as const;
 export default function CourseForm({
   draft,
+  translated,
   busy,
   onSave,
 }: {
   // Diisi saat mengubah course yang sudah ada.
   draft?: Course;
+  // Course yang sama dalam bahasa Inggris.
+  translated?: Course;
   busy: boolean;
   onSave: (data: CourseData) => void;
 }) {
   const { tr, tx } = usePreferences();
+  const english = useEnglish();
   const [icon, setIcon] = useState((draft?.icon || "book") as IconName),
     [color, setColor] = useState(draft?.color || "mint");
   const Icon = icons[icon];
-  function submit(e: React.FormEvent<HTMLFormElement>) {
+  const fields: EnglishField[] = [
+    {
+      name: "title",
+      label: tr("Nama course", "Course name"),
+      limit: 120,
+      text: draft?.title,
+      en: translated?.title,
+    },
+    {
+      name: "category",
+      label: tr("Label kategori", "Category label"),
+      limit: 80,
+      text: draft?.category,
+      en: translated?.category,
+    },
+    {
+      name: "desc",
+      label: tr("Deskripsi", "Description"),
+      limit: 600,
+      multiline: true,
+      text: draft?.desc,
+      en: translated?.desc,
+    },
+  ];
+  async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    onSave(Object.fromEntries(new FormData(e.currentTarget)) as CourseData);
+    onSave((await english.read(e.currentTarget, fields)) as CourseData);
   }
   return (
     <form onSubmit={submit}>
       <p className="modal-intro">
         {tr(
-          "Course langsung terlihat oleh semua pengunjung. Teksnya tampil sama dalam bahasa Indonesia dan Inggris.",
-          "Courses are visible to every visitor immediately. The text is shown as is in both Indonesian and English.",
+          "Course langsung terlihat oleh semua pengunjung. Tulis dalam bahasa Indonesia; versi Inggrisnya tampil saat bahasa diganti.",
+          "Courses are visible to every visitor immediately. Write in Indonesian; the English version is shown when the language is switched.",
         )}
       </p>
       <label>
@@ -104,8 +133,11 @@ export default function CourseForm({
           </label>
         ))}
       </fieldset>
-      <button className="button" disabled={busy}>
-        {busy
+      <EnglishFields english={english} fields={fields} />
+      <button className="button" disabled={busy || english.translating}>
+        {english.translating
+          ? tr("Menerjemahkan…", "Translating…")
+          : busy
           ? tr("Menyimpan…", "Saving…")
           : draft
             ? tr("Simpan perubahan", "Save changes")

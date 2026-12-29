@@ -152,6 +152,35 @@ test("login, role, state sekali pakai, dan logout", async () => {
   assert.equal((await boss("POST", "/logout")).status, 201);
   assert.equal((await boss("GET", "/me")).status, 401);
 });
+test("login yang kembali ke browser lain diulang sekali di browser itu", async () => {
+  const start = async (b: ReturnType<typeof browser>) =>
+    new URL((await b("GET", "/auth/discord")).location).searchParams.get(
+      "state",
+    );
+  const phone = browser();
+  const back = await phone(
+    "GET",
+    `/auth/callback?code=boss&state=${await start(browser())}`,
+  );
+  const state = new URL(back.location).searchParams.get("state");
+  assert.match(back.location, /^https:\/\/discord\.test\//);
+  // Kode dari browser pertama tidak membuat sesi.
+  assert.equal((await phone("GET", "/me")).status, 401);
+  // Pengulangan kedua ditolak agar tidak berputar.
+  const other = await browser()(
+    "GET",
+    `/auth/callback?code=boss&state=${state}`,
+  );
+  assert.match(other.location, /login_error/);
+  const again = await phone(
+    "GET",
+    `/auth/callback?code=boss&state=${await start(browser())}`,
+  );
+  const retry = new URL(again.location).searchParams.get("state");
+  const done = await phone("GET", `/auth/callback?code=boss&state=${retry}`);
+  assert.equal(done.location, ORIGIN + "/?login=ok");
+  assert.equal((await phone("GET", "/me")).status, 200);
+});
 test("login hanya untuk Direksi atau Staff Management", async () => {
   for (const user of ["boss", "both", "staf"])
     assert.equal((await (await login(user))("GET", "/me")).status, 200);
@@ -532,10 +561,12 @@ test("gambar: hanya pengelola mengunggah, jenis dan ukuran diperiksa", async () 
   assert.equal(shown.headers.get("content-type"), "image/png");
   assert.match(shown.headers.get("cache-control") || "", /immutable/);
   assert.deepEqual(Buffer.from(await shown.arrayBuffer()), png);
+  const cover = (await upload(staff, png)).json.url;
   const material = {
     courseId: "sop",
     title: "Dengan gambar",
     content: "",
+    images: [cover],
     sections: [
       { label: "", steps: [{ title: "Satu", text: "", image: json.url }] },
     ],
@@ -546,7 +577,29 @@ test("gambar: hanya pengelola mengunggah, jenis dan ukuran diperiksa", async () 
   await images.updateMany({}, { $set: { createdAt: new Date(0) } });
   await upload(staff, png);
   assert.equal((await fetch(base + json.url)).status, 200);
+  assert.equal((await fetch(base + cover)).status, 200);
   assert.equal((await fetch(base + unused)).status, 404);
+});
+test("materi: ikon dan warna sendiri, isi panjang diterima", async () => {
+  const staff = await login("staf");
+  const item = { courseId: "sop", title: "Berwarna" };
+  const look = { icon: "siren", color: "#c2414d" };
+  for (const bad of [{ icon: "x" }, { color: "red" }, { images: ["/x"] }])
+    assert.equal(
+      (await staff("POST", "/materials", { ...item, ...bad })).status,
+      400,
+    );
+  const { json } = await staff("POST", "/materials", { ...item, ...look });
+  assert.deepEqual([json.icon, json.color], [look.icon, look.color]);
+  const url = "/materials/" + json.id;
+  const plain = (await staff("PUT", url, item)).json;
+  assert.equal("icon" in plain || "color" in plain, false);
+  const steps = Array.from({ length: 30 }, () => ({
+    title: "Langkah",
+    text: "a".repeat(2000),
+  }));
+  const sections = Array.from({ length: 4 }, () => ({ label: "Tab", steps }));
+  assert.equal((await staff("PUT", url, { ...item, sections })).status, 200);
 });
 test("lampiran: pratinjau atau unduh sesuai jenis, dan nama aman", async () => {
   const { default: mongoose } = await import("mongoose");
@@ -719,4 +772,68 @@ test("kontak: pesan dibersihkan dan dibatasi", async () => {
   assert.equal((await browser()("POST", "/contact", data)).status, 201);
   assert.match(messages[0], /Nama: Budi {2}x\n/);
   assert.equal((await browser()("POST", "/contact", data)).status, 429);
+});
+test("terjemahan Inggris tersimpan dan hilang bila tidak dikirim lagi", async () => {
+  const staff = await login("staf"),
+    guest = browser();
+  const cases = [
+    [
+      "/courses",
+      {
+        title: "Gizi",
+        category: "Nutrisi",
+        desc: "",
+        group: "topics",
+        color: "mint",
+        icon: "book",
+      },
+      { title: "Nutrition", category: "Diet", desc: "" },
+    ],
+    [
+      "/announcements",
+      { title: "Libur", content: "Besok libur." },
+      { title: "Holiday", content: "Tomorrow is a holiday." },
+    ],
+    [
+      "/events",
+      { title: "Pelatihan", date: day(8), time: "20:00" },
+      { title: "Training", desc: "" },
+    ],
+    [
+      "/materials",
+      {
+        courseId: "sop",
+        title: "Triase",
+        sections: [{ label: "", steps: [{ title: "Periksa", text: "" }] }],
+      },
+      {
+        title: "Triage",
+        content: "",
+        sections: [{ label: "", steps: [{ title: "Check", text: "" }] }],
+      },
+    ],
+  ] as const;
+  for (const [path, item, en] of cases) {
+    const { status, json } = await staff("POST", path, { ...item, en });
+    assert.equal(status, 201);
+    const find = async () =>
+      (await guest("GET", path)).json.find(
+        (x: { id: string }) => x.id === json.id,
+      );
+    const url = `${path}/${json.id}`;
+    assert.deepEqual((await find()).en, en);
+    assert.equal(
+      (await staff("PUT", url, { ...item, en: { ...en, x: "y" } })).status,
+      400,
+    );
+    const changed = { ...en, title: "Changed" };
+    assert.equal(
+      (await staff("PUT", url, { ...item, en: changed })).status,
+      200,
+    );
+    assert.deepEqual((await find()).en, changed);
+    assert.equal((await staff("PUT", url, item)).status, 200);
+    assert.equal("en" in (await find()), false);
+    await staff("DELETE", url);
+  }
 });

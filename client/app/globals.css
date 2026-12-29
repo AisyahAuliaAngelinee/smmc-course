@@ -2421,7 +2421,7 @@ td small {
   align-items: center;
   gap: 8px;
 }
-.picker-preview.tinted {
+:is(.picker-preview, .course-art, .guide-icon).tinted {
   background: color-mix(in srgb, var(--event) 18%, #fff);
   color: color-mix(in srgb, var(--event) 65%, #081c2d);
 }
@@ -3035,4 +3035,29 @@ td small {
 }
 [data-theme="dark"] .row-title:hover {
   color: #6fcbb0;
+}
+.material-images {
+  margin-bottom: 24px;
+}
+.section-editor > div > :last-child {
+  margin-bottom: 6px;
+}
+/* Warna materi pilihan Diklat pada mode gelap. */
+[data-theme="dark"] .course-item .course-card .course-art.tinted,
+[data-theme="dark"] .guide-item .guide-card .guide-icon.tinted {
+  background: color-mix(in srgb, var(--event) 32%, #14231f);
+  color: color-mix(in srgb, var(--event) 45%, #fff);
+}
+/* Petunjuk login hanya untuk layar sentuh. */
+.login-tip {
+  display: none;
+  margin: 0;
+}
+.login-tip a {
+  text-decoration: underline;
+}
+@media (pointer: coarse) {
+  .login-tip {
+    display: block;
+  }
 }

@@ -40,7 +40,7 @@ export class CoursesService {
         isBuiltinCourse(id) ? { id } : { id, hidden: { $ne: true } },
         {
           $set: data,
-          $unset: { hidden: 1 },
+          $unset: { hidden: 1, ...(data.en ? {} : { en: 1 }) },
           $setOnInsert: { createdAt: new Date(), createdBy: actor.userId },
         },
         {

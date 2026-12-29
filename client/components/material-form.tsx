@@ -8,20 +8,67 @@ import {
   type Section,
 } from "@/lib/content";
 import { sharedCourses, type Module } from "@/lib/modules";
+import ColorPicker from "./color-picker";
+import EnglishFields, {
+  englishText,
+  useEnglish,
+  type EnglishField,
+} from "./english-fields";
 import FileInput from "./file-input";
+import IconPicker from "./icon-picker";
 import ImageInput from "./image-input";
 import { Select } from "./ui/select";
+import type { IconName } from "@/lib/icons";
 import { usePreferences } from "@/lib/preferences";
+import { ownEnglish } from "@/lib/translate";
 const MAX_SECTIONS = 4,
-  MAX_STEPS = 30;
+  MAX_STEPS = 30,
+  MAX_IMAGES = 10;
 // Tab dan langkah yang dilipat hanya menyembunyikan isinya di form ini.
-type DraftStep = MaterialStep & { closed?: boolean };
+type StepText = { title: string; text: string };
+type DraftStep = MaterialStep & {
+  closed?: boolean;
+  en: StepText;
+  // Isi tersimpan, untuk mengenali terjemahan yang sudah usang.
+  was?: StepText & { en: StepText };
+};
 type DraftSection = Omit<Section, "steps"> & {
   steps: DraftStep[];
   closed?: boolean;
+  en: string;
+  was?: { text: string; en: string };
 };
-const emptyStep = (): DraftStep => ({ title: "", text: "" });
-const emptySection = (): DraftSection => ({ label: "", steps: [emptyStep()] });
+const emptyStep = (): DraftStep => ({
+  title: "",
+  text: "",
+  en: { title: "", text: "" },
+});
+const emptySection = (): DraftSection => ({
+  label: "",
+  en: "",
+  steps: [emptyStep()],
+});
+// Langkah tersimpan dipasangkan dengan terjemahannya agar tetap cocok saat urutannya diubah.
+const toDraft = (sections: Section[], translated?: Section[]) =>
+  sections.map((s, n): DraftSection => {
+    const other = translated?.[n],
+      en = ownEnglish(s.label, other?.label);
+    return {
+      ...s,
+      // Hanya tab pertama yang terbuka agar form panjang mudah dibaca.
+      closed: n > 0,
+      en,
+      was: { text: s.label, en },
+      steps: s.steps.map((step, i) => {
+        const pair = other?.steps[i],
+          en = {
+            title: ownEnglish(step.title, pair?.title),
+            text: ownEnglish(step.text, pair?.text),
+          };
+        return { ...step, en, was: { title: step.title, text: step.text, en } };
+      }),
+    };
+  });
 export type MaterialData = {
   courseId: string;
   title: string;
@@ -29,11 +76,28 @@ export type MaterialData = {
   link?: string;
   sections?: Section[];
   files?: MaterialFile[];
+  images?: string[];
+  icon?: IconName;
+  color?: string;
+  en?: { title: string; content: string; sections?: Section[] };
+};
+type DraftImage = { id: string; url: string };
+const newId = () => crypto.randomUUID();
+const withBlank = (images: DraftImage[]) => {
+  const filled = images.filter((x) => x.url.trim());
+  const last = images.at(-1);
+  if (filled.length >= MAX_IMAGES) return filled;
+  // Kotak kosong yang sama dipertahankan karena mungkin sedang mengunggah.
+  return [
+    ...filled,
+    last && !last.url.trim() ? last : { id: newId(), url: "" },
+  ];
 };
 export default function MaterialForm({
   courses,
   courseId,
   draft,
+  translated,
   busy,
   onSave,
 }: {
@@ -41,14 +105,45 @@ export default function MaterialForm({
   courseId: string;
   // Diisi saat mengubah modul yang sudah ada.
   draft?: Module;
+  // Modul yang sama dalam bahasa Inggris.
+  translated?: Module;
   busy: boolean;
   onSave: (data: MaterialData) => void;
 }) {
   const { tr } = usePreferences();
-  const [sections, setSections] = useState<DraftSection[]>(
-    // Hanya tab pertama yang terbuka agar form panjang mudah dibaca.
-    (draft?.sections || []).map((s, i) => ({ ...s, closed: i > 0 })),
+  const english = useEnglish();
+  const [sections, setSections] = useState<DraftSection[]>(() =>
+    toDraft(draft?.sections || [], translated?.sections),
   );
+  // Selalu ada satu kotak kosong di akhir untuk gambar berikutnya.
+  const [images, setImages] = useState(() =>
+    withBlank((draft?.images || []).map((url) => ({ id: newId(), url }))),
+  );
+  const [icon, setIcon] = useState(
+      (draft?.icon || draft?.guide?.icon || "book") as IconName,
+    ),
+    // Kosong berarti mengikuti warna course.
+    [color, setColor] = useState(draft?.color || "");
+  const courseColor =
+    courses.find((c) => c.id === (draft?.courseId || courseId))?.color ||
+    "mint";
+  const fields: EnglishField[] = [
+    {
+      name: "title",
+      label: tr("Judul materi", "Material title"),
+      limit: 240,
+      text: draft?.title,
+      en: translated?.title,
+    },
+    {
+      name: "content",
+      label: tr("Isi materi", "Material content"),
+      limit: 40000,
+      multiline: true,
+      text: draft?.content,
+      en: translated?.content,
+    },
+  ];
   const [files, setFiles] = useState<MaterialFile[]>(draft?.files || []);
   // Selama mengunggah, urutan langkah dikunci agar gambar tidak masuk ke langkah lain.
   const [uploads, setUploads] = useState(0);
@@ -96,29 +191,62 @@ export default function MaterialForm({
     updateStep(s, i, { closed: false });
     setTimeout(() => field.reportValidity());
   }
-  function submit(e: React.FormEvent<HTMLFormElement>) {
+  async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const f = Object.fromEntries(new FormData(e.currentTarget)) as Record<
       string,
       string
     >;
-    onSave({
-      courseId: draft?.builtin ? draft.courseId : f.courseId,
-      title: f.title,
-      content: f.content,
-      ...(f.link ? { link: f.link } : {}),
+    // Urutannya harus sama dengan saat hasilnya dibaca kembali di bawah.
+    const texts = await english.fill([
+      ...fields.map((field) => englishText(f, field)),
+      ...sections.flatMap((s) => [
+        { text: s.label, en: s.en, limit: 120, was: s.was },
+        ...s.steps.flatMap(({ title, text, en, was }) => [
+          {
+            text: title,
+            en: en.title,
+            limit: 240,
+            was: was && { text: was.title, en: was.en.title },
+          },
+          {
+            text,
+            en: en.text,
+            limit: 4000,
+            was: was && { text: was.text, en: was.en.text },
+          },
+        ]),
+      ]),
+    ]);
+    let n = 0;
+    const next = () => texts[n++];
+    const build = (pick: (text: string) => string) => ({
+      title: pick(f.title),
+      content: pick(f.content),
       ...(sections.length
         ? {
             sections: sections.map((s) => ({
-              label: s.label,
+              label: pick(s.label),
               steps: s.steps.map(({ title, text, image }) => ({
-                title,
-                text,
+                title: pick(title),
+                text: pick(text),
                 ...(image?.trim() ? { image: image.trim() } : {}),
               })),
             })),
           }
         : {}),
+    });
+    const original = build((text) => text.trim()),
+      en = build(next);
+    const urls = [...new Set(images.map((x) => x.url.trim()).filter(Boolean))];
+    onSave({
+      courseId: draft?.builtin ? draft.courseId : f.courseId,
+      ...original,
+      icon,
+      ...(color ? { color } : {}),
+      ...(f.link ? { link: f.link } : {}),
+      ...(urls.length ? { images: urls } : {}),
+      ...(JSON.stringify(en) === JSON.stringify(original) ? {} : { en }),
       ...(files.length ? { files } : {}),
     });
   }
@@ -135,12 +263,11 @@ export default function MaterialForm({
           "Materi yang diterbitkan dapat langsung dibaca oleh semua pengunjung.",
           "Published material can be read by every visitor immediately.",
         )}
-        {draft?.builtin &&
-          " " +
-            tr(
-              "Teks yang disimpan tampil sama dalam bahasa Indonesia dan Inggris.",
-              "The saved text is shown as is in both Indonesian and English.",
-            )}
+        {" " +
+          tr(
+            "Tulis dalam bahasa Indonesia; versi Inggrisnya tampil saat bahasa diganti.",
+            "Write in Indonesian; the English version is shown when the language is switched.",
+          )}
       </p>
       {shared.length > 1 && (
         <div className="info-box">
@@ -177,6 +304,37 @@ export default function MaterialForm({
           rows={6}
         />
       </label>
+      <EnglishFields english={english} fields={fields} />
+      {images.map(({ id, url }, i) => (
+        <ImageInput
+          key={id}
+          label={`${tr("materi", "for material")} ${i + 1}`}
+          value={url}
+          onChange={(next) =>
+            setImages((all) =>
+              withBlank(
+                all.map((x) => (x.id === id ? { ...x, url: next } : x)),
+              ),
+            )
+          }
+          onUploading={(active) => setUploads((n) => n + (active ? 1 : -1))}
+        />
+      ))}
+      <IconPicker
+        value={icon}
+        onChange={setIcon}
+        colorClass={color ? "" : courseColor}
+        color={color || undefined}
+      />
+      <ColorPicker
+        value={color}
+        onChange={setColor}
+        icon={icon}
+        inherit={{
+          label: tr("Ikuti course", "Same as course"),
+          colorClass: courseColor,
+        }}
+      />
       <label>
         {tr("Tautan lampiran (opsional)", "Attachment link (optional)")}
         <input
@@ -216,6 +374,16 @@ export default function MaterialForm({
                   required
                   maxLength={60}
                 />
+                {english.open && (
+                  <input
+                    value={section.en}
+                    lang="en"
+                    aria-label={tr("Nama tab (Inggris)", "Tab name (English)")}
+                    placeholder={tr("Versi Inggris", "English version")}
+                    onChange={(e) => updateSection(s, { en: e.target.value })}
+                    maxLength={120}
+                  />
+                )}
               </label>
             )}
             {section.steps.map((step, i) => (
@@ -266,6 +434,23 @@ export default function MaterialForm({
                       required
                       maxLength={120}
                     />
+                    {english.open && (
+                      <input
+                        value={step.en.title}
+                        lang="en"
+                        aria-label={tr(
+                          "Judul langkah (Inggris)",
+                          "Step title (English)",
+                        )}
+                        placeholder={tr("Versi Inggris", "English version")}
+                        onChange={(e) =>
+                          updateStep(s, i, {
+                            en: { ...step.en, title: e.target.value },
+                          })
+                        }
+                        maxLength={240}
+                      />
+                    )}
                   </label>
                   <label>
                     {tr("Penjelasan", "Explanation")}
@@ -277,6 +462,24 @@ export default function MaterialForm({
                       maxLength={2000}
                       rows={2}
                     />
+                    {english.open && (
+                      <textarea
+                        value={step.en.text}
+                        lang="en"
+                        aria-label={tr(
+                          "Penjelasan (Inggris)",
+                          "Explanation (English)",
+                        )}
+                        placeholder={tr("Versi Inggris", "English version")}
+                        onChange={(e) =>
+                          updateStep(s, i, {
+                            en: { ...step.en, text: e.target.value },
+                          })
+                        }
+                        maxLength={4000}
+                        rows={2}
+                      />
+                    )}
                   </label>
                   <ImageInput
                     label={`${i + 1}`}
@@ -335,14 +538,19 @@ export default function MaterialForm({
         onRemove={(url) => setFiles((all) => all.filter((f) => f.url !== url))}
         onUploading={(active) => setUploads((n) => n + (active ? 1 : -1))}
       />
-      <button className="button" disabled={busy || uploading}>
-        {busy
-          ? tr("Menyimpan…", "Saving…")
-          : uploading
-            ? tr("Menunggu unggahan…", "Waiting for uploads…")
-            : draft
-              ? tr("Simpan perubahan", "Save changes")
-              : tr("Terbitkan materi", "Publish material")}
+      <button
+        className="button"
+        disabled={busy || uploading || english.translating}
+      >
+        {english.translating
+          ? tr("Menerjemahkan…", "Translating…")
+          : busy
+            ? tr("Menyimpan…", "Saving…")
+            : uploading
+              ? tr("Menunggu unggahan…", "Waiting for uploads…")
+              : draft
+                ? tr("Simpan perubahan", "Save changes")
+                : tr("Terbitkan materi", "Publish material")}
         <ArrowRight size={16} />
       </button>
     </form>

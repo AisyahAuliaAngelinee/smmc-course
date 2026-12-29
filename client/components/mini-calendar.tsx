@@ -27,7 +27,7 @@ export default function MiniCalendar({
   // Kosong selama fitur appointment disembunyikan.
   onCreate?: () => void;
 }) {
-  const { tr, tv, locale } = usePreferences();
+  const { tr, tv, tl, locale } = usePreferences();
   const [events, setEvents] = useState<Event[]>([]);
   // Tanggal diisi setelah tampil di browser karena halaman dirender lebih dulu saat build.
   const [now, setNow] = useState<Date | null>(null);
@@ -62,7 +62,7 @@ export default function MiniCalendar({
         approved: a.status === "Disetujui",
         status: tv(a.status),
       })),
-    ...events.map((e) => ({
+    ...events.map(tl).map((e) => ({
       id: e.id,
       title: e.title,
       owner: "Event",

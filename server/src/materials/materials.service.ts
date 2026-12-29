@@ -13,6 +13,16 @@ import {
   isBuiltin,
   type MaterialInput,
 } from "./material.model.js";
+// Isian opsional yang dikosongkan harus dibuang, bukan dibiarkan berisi nilai lama.
+const OPTIONAL = [
+  "link",
+  "images",
+  "sections",
+  "files",
+  "icon",
+  "color",
+  "en",
+] as const;
 @Injectable()
 export class MaterialsService {
   constructor(@Inject(DatabaseService) private readonly db: DatabaseService) {}
@@ -49,10 +59,9 @@ export class MaterialsService {
           $set: data,
           $unset: {
             hidden: 1,
-            en: 1,
-            ...(data.link ? {} : { link: 1 }),
-            ...(data.sections ? {} : { sections: 1 }),
-            ...(data.files ? {} : { files: 1 }),
+            ...Object.fromEntries(
+              OPTIONAL.filter((key) => !data[key]).map((key) => [key, 1]),
+            ),
           },
           $setOnInsert: { createdAt: new Date(), createdBy: actor.userId },
         },

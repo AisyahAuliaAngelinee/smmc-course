@@ -7,6 +7,7 @@ export function allCourses(
   saved: SavedCourse[],
   t: (text: Text) => string,
 ): Course[] {
+  const english = t({ id: "id", en: "en" }) === "en";
   const changes = new Map(saved.map((c) => [c.id, c]));
   const builtin = (list: typeof levels, group: Course["group"]): Course[] =>
     list.map((c) => ({
@@ -23,5 +24,7 @@ export function allCourses(
       (c) => changes.get(c.id) || c,
     ),
     ...saved.filter((c) => !isBuiltinCourse(c.id)),
-  ].filter((c) => !("hidden" in c && c.hidden));
+  ]
+    .filter((c) => !("hidden" in c && c.hidden))
+    .map((c) => (english ? { ...c, ...c.en } : c));
 }

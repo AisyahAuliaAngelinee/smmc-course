@@ -95,7 +95,7 @@ pnpm test
 
 `pnpm test` menguji API terhadap MongoDB sementara di memori dengan Discord tiruan. Jalankan pertama kali dengan internet karena binary MongoDB (sekitar 85 MB) diunduh sekali.
 
-Ada 28 pengujian: 6 untuk aturan akses dan waktu, 22 untuk API. Tampilan belum memiliki pengujian otomatis di repository, jadi periksa perubahan UI di browser: sebagai tamu dan sebagai Diklat, di desktop dan ponsel, mode terang dan gelap, serta bahasa Indonesia dan Inggris.
+Ada 31 pengujian: 6 untuk aturan akses dan waktu, 25 untuk API. Tampilan belum memiliki pengujian otomatis di repository, jadi periksa perubahan UI di browser: sebagai tamu dan sebagai Diklat, di desktop dan ponsel, mode terang dan gelap, serta bahasa Indonesia dan Inggris.
 
 ## Vercel
 
@@ -105,7 +105,7 @@ Isi environment di masing-masing project: API_INTERNAL_URL menunjuk ke backend V
 
 ## Bahasa dan tema
 
-Teks antarmuka ditulis berpasangan, `tr("Indonesia", "English")`, dari `usePreferences()` di `client/lib/preferences.ts`. Konten dan padanan nilai database berada di `client/lib/content.ts`; terjemahan atlas 3D berada di `client/lib/anatomy`. Warna mode gelap berada di bagian akhir `client/app/globals.css`.
+Teks antarmuka ditulis berpasangan, `tr("Indonesia", "English")`, dari `usePreferences()` di `client/lib/preferences.ts`. Konten dan padanan nilai database berada di `client/lib/content.ts`; konten buatan Diklat menyimpan versi Inggris di kolom `en` dan diterjemahkan lewat `client/lib/translate.ts`; terjemahan atlas 3D berada di `client/lib/anatomy`. Warna mode gelap berada di bagian akhir `client/app/globals.css`.
 
 ## Struktur
 

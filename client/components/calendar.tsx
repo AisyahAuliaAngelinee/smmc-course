@@ -102,7 +102,7 @@ export default function Calendar({
   staff: boolean;
   demo: boolean;
 }) {
-  const { tr, te, locale } = usePreferences();
+  const { tr, te, tl, locale } = usePreferences();
   const [month, setMonth] = useState(() => monthStart(fromIso(today()))),
     // Arah geser animasi saat bulan berganti.
     [direction, setDirection] = useState(1),
@@ -118,6 +118,7 @@ export default function Calendar({
       .then((list) => setEvents(list.sort(byTime)))
       .catch(() => setLoadFailed(true));
   }, [demo]);
+  const shown = events.map(tl);
   const draft = form === "new" ? null : form;
   function show(next: Date) {
     setDirection(next < month ? -1 : 1);
@@ -203,7 +204,7 @@ export default function Calendar({
         </p>
       )}
       <Agenda
-        value={{ events, appointments, staff, open: setSelected, create }}
+        value={{ events: shown, appointments, staff, open: setSelected, create }}
       >
         <div className="calendar">
           <AnimatePresence mode="wait" initial={false} custom={direction}>
@@ -237,13 +238,14 @@ export default function Calendar({
         )}
       </p>
       <EventDialog
-        event={selected}
-        events={events}
+        event={selected && tl(selected)}
+        events={shown}
         staff={staff}
         onSelect={setSelected}
         onEdit={(event) => {
           setSelected(null);
-          setForm(event);
+          // Form selalu berisi teks asli, bukan terjemahannya.
+          setForm(events.find((e) => e.id === event.id) || null);
         }}
         onDelete={remove}
       />

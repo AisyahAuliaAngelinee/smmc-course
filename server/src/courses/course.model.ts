@@ -24,6 +24,15 @@ export const courseInput = z
     group: z.enum(groups),
     color: z.enum(colors),
     icon: z.enum(icons),
+    // Terjemahan Inggris; batasnya lebih longgar karena panjangnya bisa bertambah.
+    en: z
+      .object({
+        title: z.string().trim().min(1).max(120),
+        category: z.string().trim().min(1).max(80),
+        desc: z.string().trim().max(600),
+      })
+      .strict()
+      .optional(),
   })
   .strict();
 export type CourseInput = z.infer<typeof courseInput>;
@@ -43,6 +52,7 @@ const schema = new Schema<Course>(
     group: { type: String, enum: groups },
     color: { type: String, enum: colors },
     icon: { type: String, enum: icons },
+    en: Schema.Types.Mixed,
     hidden: Boolean,
     createdAt: { type: Date, required: true },
     createdBy: { type: String, required: true },

@@ -55,6 +55,24 @@ export default function Login() {
                 "Only for the Direksi or Staff Management role on the SMMC server.",
               )}
             </small>
+            {/* Verifikasi manusia di HP milik Discord dan sering gagal di browser dalam aplikasi. */}
+            <div className="info-box login-tip">
+              {tr(
+                "Terpental saat verifikasi “Are you human”? Buka portal ini langsung di Chrome atau Safari, bukan dari dalam aplikasi Discord. Login dulu di ",
+                "Sent back at the “Are you human” check? Open this portal directly in Chrome or Safari, not inside the Discord app. Log in first at ",
+              )}
+              <a
+                href="https://discord.com/login"
+                target="_blank"
+                rel="noreferrer"
+              >
+                discord.com
+              </a>
+              {tr(
+                " pada browser yang sama, lalu kembali ke sini.",
+                " in the same browser, then come back here.",
+              )}
+            </div>
           </>
         )}
         <div className="login-links">

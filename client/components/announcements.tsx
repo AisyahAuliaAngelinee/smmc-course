@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { ArrowRight, Eye, Plus } from "lucide-react";
 import { toast } from "sonner";
 import { AnnouncementDialog } from "./announcement-spotlight";
+import EnglishFields, { useEnglish, type EnglishField } from "./english-fields";
 import { ActionMenu } from "./card-tools";
 import { DeleteSelected, SelectAll } from "./selection-bar";
 import { Button } from "./ui/button";
@@ -23,7 +24,7 @@ export default function Announcements({
   staff: boolean;
   demo: boolean;
 }) {
-  const { tr, te, locale } = usePreferences();
+  const { tr, te, tl, locale } = usePreferences();
   // null berarti masih dimuat.
   const [items, setItems] = useState<Announcement[] | null>(null),
     [loadFailed, setLoadFailed] = useState(false),
@@ -32,6 +33,7 @@ export default function Announcements({
     [reading, setReading] = useState<Announcement | null>(null),
     [picked, setPicked] = useState<string[]>([]),
     [busy, setBusy] = useState(false);
+  const english = useEnglish();
   useEffect(() => {
     loadAnnouncements(demo)
       .then(setItems)
@@ -39,6 +41,23 @@ export default function Announcements({
   }, [demo]);
   const draft = form === "new" ? null : form;
   const list = items || [];
+  const fields: EnglishField[] = [
+    {
+      name: "title",
+      label: tr("Judul pengumuman", "Announcement title"),
+      limit: 240,
+      text: draft?.title,
+      en: draft?.en?.title,
+    },
+    {
+      name: "content",
+      label: tr("Isi pengumuman", "Announcement content"),
+      limit: 10000,
+      multiline: true,
+      text: draft?.content,
+      en: draft?.en?.content,
+    },
+  ];
   const noun = tr("pengumuman", "announcements");
   function save(next: Announcement[]) {
     if (demo) localStorage.setItem(DEMO_KEY, JSON.stringify(next));
@@ -46,9 +65,10 @@ export default function Announcements({
   }
   async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    const form = e.currentTarget;
     setBusy(true);
-    const data = Object.fromEntries(new FormData(e.currentTarget));
     try {
+      const data = await english.read(form, fields);
       if (draft) {
         const item = demo
           ? { ...draft, ...data }
@@ -132,7 +152,7 @@ export default function Announcements({
             </tr>
           </thead>
           <tbody>
-            {list.map((a) => (
+            {list.map(tl).map((a) => (
               <tr key={a.id} data-picked={picked.includes(a.id) || undefined}>
                 {staff && (
                   <td className="narrow">
@@ -170,7 +190,10 @@ export default function Announcements({
                     {staff && (
                       <ActionMenu
                         title={a.title}
-                        onEdit={() => setForm(a)}
+                        // Form selalu berisi teks asli, bukan terjemahannya.
+                        onEdit={() =>
+                          setForm(list.find((x) => x.id === a.id) || null)
+                        }
                         onDelete={() => remove([a.id])}
                       />
                     )}
@@ -222,8 +245,11 @@ export default function Announcements({
               rows={7}
             />
           </label>
+          <EnglishFields english={english} fields={fields} />
           <button className="button" disabled={busy}>
-            {busy
+            {english.translating
+              ? tr("Menerjemahkan…", "Translating…")
+              : busy
               ? tr("Menyimpan…", "Saving…")
               : draft
                 ? tr("Simpan perubahan", "Save changes")

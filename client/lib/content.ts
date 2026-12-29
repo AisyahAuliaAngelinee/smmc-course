@@ -1,3 +1,4 @@
+import type { IconName } from "./icons";
 import { features } from "./features";
 export type Text = { id: string; en: string };
 type Topic = Text & { guide?: string };
@@ -502,6 +503,7 @@ export type SavedCourse = {
   group: "levels" | "topics";
   color: string;
   icon: string;
+  en?: { title: string; category: string; desc: string };
   hidden?: boolean;
 };
 export type MaterialFile = { name: string; url: string; size: number };
@@ -513,8 +515,12 @@ export type Material = {
   link?: string;
   sections?: Section[];
   files?: MaterialFile[];
-  // Terjemahan Inggris modul bawaan; hilang setelah pengelola mengubah isinya.
-  en?: { title: string; content: string; sections: Section[] };
+  // Gambar di bawah isi materi, di luar gambar langkah.
+  images?: string[];
+  // Kosong berarti mengikuti panduan atau course-nya.
+  icon?: IconName;
+  color?: string;
+  en?: { title: string; content: string; sections?: Section[] };
   // Modul bawaan yang dihapus pengelola.
   hidden?: boolean;
 };

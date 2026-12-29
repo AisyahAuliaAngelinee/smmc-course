@@ -36,6 +36,7 @@ import Anatomy from "./anatomy";
 import AnnouncementSpotlight from "./announcement-spotlight";
 import Announcements from "./announcements";
 import Calendar from "./calendar";
+import { tint } from "./color-picker";
 import CardTools from "./card-tools";
 import CourseForm, { type CourseData } from "./course-form";
 import Guide from "./guide";
@@ -496,6 +497,12 @@ export default function Portal() {
 						(c) => c.id === editedCourseId,
 					)
 				: undefined,
+		// Teks Inggrisnya mengisi bagian "Versi Inggris" pada form.
+		englishCourse =
+			editedCourse &&
+			allCourses(savedCourses || [], (t) => t.en).find(
+				(c) => c.id === editedCourseId,
+			),
 		// Materi dari course yang dihapus ikut disembunyikan; panduan tetap ada di Ringkasan.
 		modules = allModules(materials, tx).filter(
 			(m) => m.guide || courses.some((c) => c.id === m.courseId),
@@ -506,6 +513,9 @@ export default function Portal() {
 			modal === "edit-material"
 				? allModules(materials, (t) => t.id).find((m) => m.id === materialId)
 				: undefined,
+		englishMaterial =
+			editedMaterial &&
+			allModules(materials, (t) => t.en).find((m) => m.id === materialId),
 		editedAppointment =
 			modal === "edit-appointment"
 				? appointments.find((a) => a.id === appointmentId)
@@ -1018,13 +1028,17 @@ export default function Portal() {
 												{modules.map((m) => {
 													const g = m.guide;
 													if (!g) return null;
-													const Icon = icons[g.icon as keyof typeof icons];
+													const Icon = icons[(m.icon || g.icon) as keyof typeof icons];
 													return (
 														<div className="guide-item" key={m.id}>
 															<button
 																className="guide-card"
 																onClick={() => openModule(m)}>
-																<span className="guide-icon">
+																<span
+																	className={
+																		"guide-icon" + (m.color ? " tinted" : "")
+																	}
+																	style={m.color ? tint(m.color) : undefined}>
 																	<Icon size={22} />
 																</span>
 																<div>
@@ -1101,7 +1115,8 @@ export default function Portal() {
 													}
 													number={i + 1}
 													color={activeCourse.color}
-													icon={m.guide?.icon}
+													customColor={m.color}
+													icon={m.icon || m.guide?.icon}
 													title={m.title}
 													status={
 														!hasContent(m)
@@ -1460,6 +1475,7 @@ export default function Portal() {
 					<CourseForm
 						key={editedCourse?.id || "new"}
 						draft={editedCourse}
+						translated={englishCourse}
 						busy={busy}
 						onSave={submitCourse}
 					/>
@@ -1470,6 +1486,7 @@ export default function Portal() {
 						key={editedMaterial?.id || "new"}
 						courseId={courseId}
 						draft={editedMaterial}
+						translated={englishMaterial}
 						busy={busy}
 						onSave={submitMaterial}
 					/>
@@ -1652,6 +1669,7 @@ export default function Portal() {
 function ModuleCard({
 	number,
 	color,
+	customColor,
 	icon = "book",
 	title,
 	status,
@@ -1659,7 +1677,9 @@ function ModuleCard({
 	onClick,
 }: {
 	number: number;
+	// Warna course, dipakai bila materi tidak memiliki warna sendiri.
 	color: string;
+	customColor?: string;
 	icon?: string;
 	title: string;
 	status: string;
@@ -1672,7 +1692,9 @@ function ModuleCard({
 	return (
 		<div className="course-item">
 			<button className="course-card" onClick={onClick}>
-				<div className={"course-art " + color}>
+				<div
+					className={"course-art " + (customColor ? "tinted" : color)}
+					style={customColor ? tint(customColor) : undefined}>
 					<span className="level-label">
 						{tr("Modul", "Module")} {number}
 					</span>

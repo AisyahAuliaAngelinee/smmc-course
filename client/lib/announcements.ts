@@ -3,6 +3,7 @@ export type Announcement = {
   title: string;
   content: string;
   createdAt: string;
+  en?: { title: string; content: string };
 };
 export const DEMO_KEY = "smmc-announcements";
 // Terbaru lebih dulu.

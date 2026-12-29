@@ -28,7 +28,7 @@ export class AnnouncementsService {
     const item = await announcements
       .findOneAndUpdate(
         { id },
-        { $set: data },
+        { $set: data, ...(data.en ? {} : { $unset: { en: 1 } }) },
         {
           returnDocument: "after",
           projection: { _id: 0, createdBy: 0 },

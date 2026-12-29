@@ -14,6 +14,14 @@ export const eventInput = z
       .default("#1f7a63"),
     date: z.string(),
     time: z.string(),
+    // Terjemahan Inggris; batasnya lebih longgar karena panjangnya bisa bertambah.
+    en: z
+      .object({
+        title: z.string().trim().min(1).max(240),
+        desc: z.string().trim().max(4000),
+      })
+      .strict()
+      .optional(),
   })
   .strict();
 export type EventInput = z.infer<typeof eventInput>;
@@ -31,6 +39,7 @@ const schema = new Schema<Event>(
     color: String,
     date: { type: String, required: true },
     time: { type: String, required: true },
+    en: Schema.Types.Mixed,
     attendees: { type: [String], default: [] },
     createdBy: { type: String, required: true },
   },
