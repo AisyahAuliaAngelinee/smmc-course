@@ -28,17 +28,23 @@ function loginFailed(res: Response, e: unknown) {
 @Controller("api")
 export class AuthController {
   constructor(@Inject(AuthService) private readonly auth: AuthService) {}
-  private async redirectToDiscord(res: Response, retry = false) {
-    const { state, url } = await this.auth.startLogin(retry);
+  private async start(res: Response) {
+    const { state, url } = await this.auth.startLogin();
     setCookie(res, "smmc_oauth", state, OAUTH_AGE);
-    res.redirect(url);
+    return url;
   }
   @Get("auth/discord") async login(@Res() res: Response) {
     try {
-      await this.redirectToDiscord(res);
+      res.redirect(await this.start(res));
     } catch (e) {
       loginFailed(res, e);
     }
+  }
+  // Di HP, client membuka alamat ini di aplikasi Discord; lihat client/lib/discord-app.ts.
+  @Get("auth/discord/url") async loginUrl(
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    return { url: await this.start(res) };
   }
   @Get("auth/callback") async callback(
     @Req() req: Request,
@@ -54,10 +60,8 @@ export class AuthController {
       await this.auth.consumeState(state);
       if (state !== cookie(req, "smmc_oauth")) {
         // Di HP, aplikasi Discord bisa kembali ke browser lain yang tidak punya cookie ini.
-        // Kode dari browser lain tidak dipakai; login diulang sekali di browser ini.
-        if (!this.auth.canRetry(state))
-          throw new UnauthorizedException("OAuth state tidak valid");
-        await this.redirectToDiscord(res, true);
+        // Kodenya tidak dipakai; pengguna diminta mengulang dari browser yang sekarang.
+        res.redirect(clientOrigin() + "/login?again=1");
         return;
       }
       const key = await this.auth.createSession(

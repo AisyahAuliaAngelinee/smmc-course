@@ -82,6 +82,8 @@ Bot hanya diperlukan untuk Hubungi Direksi; tanpa bot, form itu tidak dapat meng
 
 Semua fitur untuk murid dapat dipakai tanpa login. Login Discord sebagai Diklat (role DIREKSI atau Staff Management) wajib untuk membuat, mengubah, dan menghapus course, materi, pengumuman, event, dan appointment; keduanya memiliki hak yang sama. Nama, foto, dan role yang tampil mengikuti profil pengguna di server Discord. Pada mode demo, login di halaman `/login` hanya simulasi dan tidak memerlukan akun Discord.
 
+Di HP, tombol login membuka aplikasi Discord lewat `discord://` (iPhone) atau `intent://` (Android); lihat `client/lib/discord-app.ts`. Skema ini tidak didokumentasikan Discord dan dapat berubah, jadi tautan "Masuk lewat browser" harus tetap ada.
+
 ## Anatomi
 
 Di Vercel, atlas dibangun otomatis pada setiap deployment client. Untuk komputer lokal, jalankan `node scripts/setup-anatomy.mjs` dengan koneksi internet, lalu set NEXT_PUBLIC_ANATOMY_URL=/anatomy/index.html dan restart client. Skrip mengambil versi Human Atlas 3D yang sudah dikunci, membangunnya, lalu menyalin hasilnya ke client/public/anatomy. Jangan commit folder vendor atau menghapus atribusi model.

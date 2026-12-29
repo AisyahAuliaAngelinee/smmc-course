@@ -3048,16 +3048,9 @@ td small {
   background: color-mix(in srgb, var(--event) 32%, #14231f);
   color: color-mix(in srgb, var(--event) 45%, #fff);
 }
-/* Petunjuk login hanya untuk layar sentuh. */
 .login-tip {
-  display: none;
   margin: 0;
 }
 .login-tip a {
   text-decoration: underline;
-}
-@media (pointer: coarse) {
-  .login-tip {
-    display: block;
-  }
 }

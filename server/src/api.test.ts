@@ -152,33 +152,25 @@ test("login, role, state sekali pakai, dan logout", async () => {
   assert.equal((await boss("POST", "/logout")).status, 201);
   assert.equal((await boss("GET", "/me")).status, 401);
 });
-test("login yang kembali ke browser lain diulang sekali di browser itu", async () => {
+test("login yang kembali ke browser lain diminta mengulang di browser itu", async () => {
+  // Alamat untuk aplikasi Discord di HP memakai cookie dan state yang sama.
   const start = async (b: ReturnType<typeof browser>) =>
-    new URL((await b("GET", "/auth/discord")).location).searchParams.get(
+    new URL((await b("GET", "/auth/discord/url")).json.url).searchParams.get(
       "state",
     );
+  const finish = (b: ReturnType<typeof browser>, state: string | null) =>
+    b("GET", `/auth/callback?code=boss&state=${state}`);
   const phone = browser();
-  const back = await phone(
-    "GET",
-    `/auth/callback?code=boss&state=${await start(browser())}`,
+  const foreign = await start(browser());
+  assert.equal(
+    (await finish(phone, foreign)).location,
+    ORIGIN + "/login?again=1",
   );
-  const state = new URL(back.location).searchParams.get("state");
-  assert.match(back.location, /^https:\/\/discord\.test\//);
-  // Kode dari browser pertama tidak membuat sesi.
+  // Kode dari browser lain tidak membuat sesi dan state-nya hangus.
   assert.equal((await phone("GET", "/me")).status, 401);
-  // Pengulangan kedua ditolak agar tidak berputar.
-  const other = await browser()(
-    "GET",
-    `/auth/callback?code=boss&state=${state}`,
-  );
-  assert.match(other.location, /login_error/);
-  const again = await phone(
-    "GET",
-    `/auth/callback?code=boss&state=${await start(browser())}`,
-  );
-  const retry = new URL(again.location).searchParams.get("state");
-  const done = await phone("GET", `/auth/callback?code=boss&state=${retry}`);
-  assert.equal(done.location, ORIGIN + "/?login=ok");
+  assert.match((await finish(phone, foreign)).location, /login_error/);
+  const own = await start(phone);
+  assert.equal((await finish(phone, own)).location, ORIGIN + "/?login=ok");
   assert.equal((await phone("GET", "/me")).status, 200);
 });
 test("login hanya untuk Direksi atau Staff Management", async () => {

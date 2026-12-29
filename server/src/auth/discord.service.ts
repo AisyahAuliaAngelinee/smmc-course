@@ -54,15 +54,13 @@ export class DiscordService {
   private get bot() {
     return { Authorization: `Bot ${env.DISCORD_BOT_TOKEN}` };
   }
-  authorizeUrl(state: string, authorized = false) {
+  authorizeUrl(state: string) {
     const q = new URLSearchParams({
       client_id: env.DISCORD_CLIENT_ID!,
       redirect_uri: env.DISCORD_REDIRECT_URI!,
       response_type: "code",
       scope: "identify guilds.members.read",
       state,
-      // Izin baru saja diberikan, jadi tidak perlu ditanyakan lagi.
-      ...(authorized ? { prompt: "none" } : {}),
     });
     return "https://discord.com/oauth2/authorize?" + q;
   }

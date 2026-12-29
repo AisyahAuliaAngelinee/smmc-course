@@ -33,8 +33,6 @@ export const SESSION_AGE = 8 * 3600000;
 export const OAUTH_AGE = 600000;
 // Role dibaca ulang dari Discord paling lama setiap 5 menit agar tidak kena rate limit.
 export const ROLE_AGE = 5 * 60000;
-// Menandai login yang sudah diulang, agar tidak berputar terus.
-const RETRY = "retry.";
 const guestId = (key: string) => "guest:" + hash(key);
 @Injectable()
 export class AuthService {
@@ -42,10 +40,7 @@ export class AuthService {
     @Inject(DatabaseService) private readonly db: DatabaseService,
     @Inject(DiscordService) private readonly discord: DiscordService,
   ) {}
-  canRetry(state: string) {
-    return !state.startsWith(RETRY);
-  }
-  async startLogin(retry = false) {
+  async startLogin() {
     required(
       "DISCORD_CLIENT_ID",
       "DISCORD_CLIENT_SECRET",
@@ -54,13 +49,13 @@ export class AuthService {
       "DISCORD_REDIRECT_URI",
       "DISCORD_GUILD_ID",
     );
-    const state = (retry ? RETRY : "") + token();
+    const state = token();
     const states = await this.db.use(OAuthStateModel);
     await states.create({
       key: hash(state),
       expiresAt: new Date(Date.now() + OAUTH_AGE),
     });
-    return { state, url: this.discord.authorizeUrl(state, retry) };
+    return { state, url: this.discord.authorizeUrl(state) };
   }
   async consumeState(state: string) {
     const states = await this.db.use(OAuthStateModel);
